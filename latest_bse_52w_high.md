@@ -1,5 +1,5 @@
-# Pure BSE Stocks-Only 52-Week High Feed — Updated 2026-11-30 23:18 IST
-**Bhavcopy Date:** 2026-11-30 | **Active BSE Stocks Scanned:** 4353 | **Stocks Within 5% of 52W High:** 411
+# Pure BSE Stocks-Only 52-Week High Feed — Updated 2026-12-01 04:52 IST
+**Bhavcopy Date:** 2026-11-30 | **Active BSE Stocks Scanned:** 4353 | **Stocks Within 5% of 52W High:** 412
 
 |   Code | Symbol     | Company                        | Group   |       CMP |   52W_High |   %_Below_52WH |   1D_% |   Volume |   1W_Avg_Vol | Vol_vs_1W   | Vol_>_1W   |   Turnover_Cr |   Trades | 52WH_Status   |
 |-------:|:-----------|:-------------------------------|:--------|----------:|-----------:|---------------:|-------:|---------:|-------------:|:------------|:-----------|--------------:|---------:|:--------------|
@@ -392,6 +392,7 @@
 | 501295 | IITL       | INDUSTRIAL INVESTMENT TRUST LT | B       |    100.45 |     104.7  |           4.06 |  -1.95 |    10885 |            0 | N/A         | NO         |          0.11 |      261 | YES           |
 | 543543 | BRRL       | B-RIGHT REALESTATE LIMITED     | M       |    970    |    1011    |           4.06 |   3.19 |      800 |         1000 | 0.8x        | NO         |          0.08 |        4 | NEAR          |
 | 513250 | JYOTISTRUC | JYOTI STRUCTURES LTD.          | B       |     11.95 |      12.47 |           4.17 |  -1.57 |  1140550 |            0 | N/A         | NO         |          1.4  |     1504 | YES           |
+| 500820 | ASIANPAINT | ASIAN PAINTS LTD.              | A       |   2552.6  |    2665    |           4.22 |   0.8  |    52151 |        38017 | 1.37x       | YES        |         13.5  |     5517 | NEAR          |
 | 544243 | STYLEBAAZA | Baazar Style Retail Limited    | B       |    521.8  |     545    |           4.26 |   1.64 |   228063 |        51095 | 4.46x       | YES        |         11.88 |     5948 | NEAR          |
 | 543275 | ANURAS     | Anupam Rasayan India Limited   | A       |   1353.1  |    1413.6  |           4.28 |   2.44 |    14173 |        13134 | 1.08x       | YES        |          1.91 |     1074 | NEAR          |
 | 500330 | RAYMOND    | RAYMOND LTD.                   | A       |   1274.75 |    1332    |           4.3  |  -0.41 |   104659 |            0 | N/A         | NO         |         13.64 |     4185 | YES           |
