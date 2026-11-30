@@ -1,4 +1,4 @@
-# Pure BSE Bhavcopy Diagnostic — Updated 2026-11-30 22:42 IST
+# Pure BSE Bhavcopy Diagnostic — Updated 2026-11-30 22:51 IST
 **Result:** Blocked | **Date:** None | **Rows:** 0
 
 ### Connection Diagnostics
