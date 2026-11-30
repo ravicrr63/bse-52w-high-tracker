@@ -19,7 +19,6 @@ headers = {
 session.get("https://bseindia.com", headers=headers, timeout=15)
 session.get("https://bseindia.com", headers=headers, timeout=15)
 
-# 1. Fetch BSE Daily UDiFF Bhavcopy CSV (~2 seconds)
 raw_df = None
 bhav_date_used = ""
 base_url = "https://bseindia.com" + "/download/BhavCopy/Equity"
@@ -37,43 +36,44 @@ for days_back in range(5):
     except Exception:
         continue
 
-# 2. Bulk Fetch BSE Scrip Master for Native Industry Mapping (~2 seconds)
-bse_industry_map = {}
-try:
-    scrip_resp = session.get(
-        "https://bseindia.com",
-        headers={"Referer": "https://bseindia.com", "Origin": "https://bseindia.com"},
-        timeout=15,
-    )
-    if scrip_resp.status_code == 200 and scrip_resp.text.lstrip().startswith("["):
-        for item in scrip_resp.json():
-            code_key = str(item.get("SCRIP_CD") or "").strip()
-            ind_val = str(item.get("INDUSTRY") or item.get("Industry") or "").strip()
-            if code_key and ind_val and ind_val != "-":
-                bse_industry_map[code_key] = ind_val
-except Exception:
-    pass
+NON_STOCK_WORDS = (
+    "ETF", "BEES", "MUTUAL FUND", "INDEX", "NIFTY", "SENSEX",
+    "LIQUID", "GOLD", "SILVER", "BHARAT 22", "ICICIB22", "CPSE",
+    "NEXT50", "MIDCAP150", "SMALLCAP250", "BANKNIF", "MAKEINDIA", "GROWW"
+)
+
+def is_real_stock(row):
+    inst_tp = str(row.get("FinInstrmTp") or "STK").strip().upper()
+    if inst_tp and inst_tp != "STK":
+        return False
+    sym = str(row.get("TckrSymb") or "").strip().upper()
+    full_name = str(row.get("FinInstrmNm") or "").strip().upper()
+    if sym.endswith("-RE") or "-RE" in sym:
+        return False
+    return not any(w in sym or w in full_name for w in NON_STOCK_WORDS)
 
 results = []
 total_bse_stocks = 0
 
 if raw_df is not None:
-    total_bse_stocks = len(raw_df)
     valid_groups = {"A", "B", "T", "X", "XT", "M", "MT"}
-    eq_df = raw_df[
+    stock_df = raw_df[
         raw_df["SctySrs"].astype(str).str.strip().str.upper().isin(valid_groups)
         & (pd.to_numeric(raw_df["TtlTradgVol"], errors="coerce").fillna(0) > 0)
         & (pd.to_numeric(raw_df["ClsPric"], errors="coerce").fillna(0) > 0)
     ].copy()
 
-    eq_df["prev_c"] = pd.to_numeric(eq_df["PrvsClsgPric"], errors="coerce").fillna(0)
-    eq_df["cls_c"] = pd.to_numeric(eq_df["ClsPric"], errors="coerce").fillna(0)
-    eq_df["turn_cr"] = pd.to_numeric(eq_df["TtlTrfVal"], errors="coerce").fillna(0) / 1e7
+    stock_df = stock_df[stock_df.apply(is_real_stock, axis=1)]
+    total_bse_stocks = len(stock_df)
 
-    # Pre-filter to liquid & positive/near-breakout BSE stocks so batch 52W-high check takes ~10s
-    cand_df = eq_df[(eq_df["turn_cr"] >= 0.05) & (eq_df["cls_c"] >= eq_df["prev_c"] * 0.98)]
+    stock_df["prev_c"] = pd.to_numeric(stock_df["PrvsClsgPric"], errors="coerce").fillna(0)
+    stock_df["cls_c"] = pd.to_numeric(stock_df["ClsPric"], errors="coerce").fillna(0)
+    stock_df["turn_cr"] = pd.to_numeric(stock_df["TtlTrfVal"], errors="coerce").fillna(0) / 1e7
+
+    cand_df = stock_df[(stock_df["turn_cr"] >= 0.05) & (stock_df["cls_c"] >= stock_df["prev_c"] * 0.98)]
 
     high_52w_map = {}
+    wk_avg_vol_map = {}
     bo_tickers = [f"{str(s).strip().upper()}.BO" for s in cand_df["TckrSymb"].dropna().unique()]
 
     for i in range(0, len(bo_tickers), 250):
@@ -90,9 +90,17 @@ if raw_df is not None:
             )
             for t in chunk:
                 try:
-                    s_high = hist[t]["High"].dropna() if len(chunk) > 1 else hist["High"].dropna()
+                    t_df = hist[t] if len(chunk) > 1 else hist
+                    s_high = t_df["High"].dropna()
+                    s_vol = t_df["Volume"].dropna()
+                    sym_key = t.replace(".BO", "")
                     if not s_high.empty:
-                        high_52w_map[t.replace(".BO", "")] = float(s_high.max())
+                        high_52w_map[sym_key] = float(s_high.max())
+                    if len(s_vol) >= 6:
+                        # Prior 5 trading days average daily volume (excluding today)
+                        wk_avg_vol_map[sym_key] = float(s_vol.iloc[-6:-1].mean())
+                    elif len(s_vol) >= 2:
+                        wk_avg_vol_map[sym_key] = float(s_vol.iloc[:-1].mean())
                 except Exception:
                     continue
         except Exception:
@@ -101,6 +109,7 @@ if raw_df is not None:
     for _, r in cand_df.iterrows():
         sym = str(r.get("TckrSymb") or "").strip().upper()
         code = str(r.get("FinInstrmId") or "").strip()
+        company = str(r.get("FinInstrmNm") or sym).strip()
         group = str(r.get("SctySrs") or "").strip().upper()
         cmp_price = float(r["cls_c"])
         prev_close = float(r["prev_c"])
@@ -114,23 +123,28 @@ if raw_df is not None:
             continue
         high_52w = max(high_52w, day_high)
 
-        # Within 5% of 52-Week High (CMP >= 0.95 * 52W_High)
         if cmp_price >= 0.95 * high_52w:
             pct_below_52wh = round(((high_52w - cmp_price) / high_52w) * 100.0, 2)
             pct_1d = round(((cmp_price - prev_close) / prev_close) * 100.0, 2) if prev_close > 0 else 0.0
             hit_today = "YES" if day_high >= high_52w * 0.999 else "NEAR"
-            industry = bse_industry_map.get(code, "N/A")
+
+            wk_avg = int(round(wk_avg_vol_map.get(sym, 0)))
+            vol_ratio = round(volume / wk_avg, 2) if wk_avg > 0 else 0.0
+            vol_gt_wk = "YES" if vol_ratio > 1.0 else "NO"
 
             results.append({
                 "Code": code,
                 "Symbol": sym,
+                "Company": company,
                 "Group": group,
-                "Industry": industry,
                 "CMP": round(cmp_price, 2),
                 "52W_High": round(high_52w, 2),
                 "%_Below_52WH": max(0.0, pct_below_52wh),
                 "1D_%": pct_1d,
                 "Volume": volume,
+                "1W_Avg_Vol": wk_avg,
+                "Vol_vs_1W": f"{vol_ratio}x" if vol_ratio > 0 else "N/A",
+                "Vol_>_1W": vol_gt_wk,
                 "Turnover_Cr": turnover_cr,
                 "Trades": trades,
                 "52WH_Status": hit_today,
@@ -139,8 +153,8 @@ if raw_df is not None:
 results.sort(key=lambda x: (x["%_Below_52WH"], -x["Turnover_Cr"]))
 
 with open("latest_bse_52w_high.md", "w", encoding="utf-8") as f:
-    f.write(f"# Pure BSE Raw Bhavcopy 52-Week High Feed — Updated {now_ist}\n")
-    f.write(f"**Bhavcopy Date:** {bhav_date_used or 'Unavailable'} | **Total BSE Equities Scanned:** {total_bse_stocks} | **Within 5% of 52W High:** {len(results)}\n\n")
+    f.write(f"# Pure BSE Stocks-Only 52-Week High Feed — Updated {now_ist}\n")
+    f.write(f"**Bhavcopy Date:** {bhav_date_used or 'Unavailable'} | **Active BSE Stocks Scanned:** {total_bse_stocks} | **Stocks Within 5% of 52W High:** {len(results)}\n\n")
     if results:
         f.write(pd.DataFrame(results).to_markdown(index=False) + "\n")
     else:
