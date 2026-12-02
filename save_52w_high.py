@@ -1,17 +1,16 @@
 import io
 import os
 import time
-import zipfile
 from datetime import datetime, timedelta
 import pandas as pd
 import requests
 
-BASE_WEB = "https://" + "www.bseindia.com"
-BASE_API = "https://" + "api.bseindia.com"
+BASE_WEB = "https://" + "://bseindia.com"
+BASE_API = "https://" + "://bseindia.com"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept": "application/json, text/plain, */*",
     "Referer": BASE_WEB + "/",
 }
 
@@ -82,20 +81,34 @@ def download_udiff_bhavcopy(session, target_date):
     return None, None
 
 
-def download_52w_high_file(session, target_date):
-    """Downloads official BSE 52-Week High/Low ZIP for a given date."""
-    dmy = target_date.strftime("%d%m%y")
-    zip_url = BASE_WEB + f"/downloads/Help/file/52WeekHighLow_{dmy}.zip"
-    try:
-        r = session.get(zip_url, timeout=15)
-        if r.status_code == 200 and len(r.content) > 500:
-            with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-                csv_names = [n for n in z.namelist() if n.lower().endswith(".csv")]
-                if csv_names:
-                    with z.open(csv_names[0]) as f:
-                        return pd.read_csv(f)
-    except Exception:
-        pass
+def fetch_bse_52w_high_table(session):
+    """Fetches official BSE 52-Week High data directly from BSE's High/Low API."""
+    endpoints = [
+        BASE_API + "/BseIndiaAPI/api/HighLow/w?Type=EQ&flag=C&ddlVal=All",
+        BASE_API + "/BseIndiaAPI/api/MktRGainerLoserData/w?GLtype=52H&IndxGrp=All&IndxGrpval=All&orderby=all",
+    ]
+    for hl_url in endpoints:
+        try:
+            r = session.get(hl_url, timeout=20)
+            if r.status_code == 200:
+                payload = r.json()
+                rows = payload.get("Table", []) if isinstance(payload, dict) else payload
+                if rows and isinstance(rows, list):
+                    df = pd.DataFrame(rows)
+                    code_col = next((c for c in df.columns if "scrip_cd" in c.lower() or "code" in c.lower()), None)
+                    high_col = next((c for c in df.columns if "52" in c.lower() and "high" in c.lower()), None)
+                    if not high_col:
+                        high_col = next((c for c in df.columns if "high" in c.lower()), None)
+                    if code_col and high_col:
+                        out = pd.DataFrame({
+                            "Code": df[code_col].astype(str).str.strip(),
+                            "52W_High": pd.to_numeric(df[high_col].astype(str).str.replace(",", ""), errors="coerce"),
+                        }).dropna(subset=["52W_High"]).drop_duplicates("Code")
+                        if not out.empty:
+                            print(f"Fetched {len(out)} 52W High records from BSE API.")
+                            return out
+        except Exception as e:
+            print(f"52W API endpoint warning: {e}")
     return None
 
 
@@ -106,7 +119,6 @@ def main():
     # 1. Fetch last 6 valid trading days of Bhavcopy (for today + 5-day avg volume)
     bhav_list = []
     latest_date_str = None
-    latest_date_obj = None
 
     for days_back in range(0, 15):
         dt = datetime.utcnow() + timedelta(hours=5, minutes=30) - timedelta(days=days_back)
@@ -117,7 +129,6 @@ def main():
             bhav_list.append((d_str, df_b))
             if latest_date_str is None:
                 latest_date_str = d_str
-                latest_date_obj = dt
         if len(bhav_list) == 6:
             break
 
@@ -141,28 +152,10 @@ def main():
         .rename(columns={"TtlTradgVol": "1W_Avg_Vol"})
     )
 
-    # 2. Fetch official BSE 52W High file
-    df_52w = None
-    for offset in range(0, 5):
-        dt_try = latest_date_obj - timedelta(days=offset)
-        df_52w = download_52w_high_file(session, dt_try)
-        if df_52w is not None and not df_52w.empty:
-            break
-
-    if df_52w is None or df_52w.empty:
-        raise RuntimeError("Could not fetch BSE 52-Week High file.")
-
-    # Normalize 52W High columns
-    df_52w.columns = [c.strip() for c in df_52w.columns]
-    code_52_col = next((c for c in df_52w.columns if "code" in c.lower()), df_52w.columns[0])
-    high_52_col = next((c for c in df_52w.columns if "52" in c.lower() and "high" in c.lower()), None)
-    if high_52_col is None:
-        high_52_col = df_52w.columns[3]
-
-    df_52w_clean = pd.DataFrame({
-        "Code": df_52w[code_52_col].astype(str).str.strip(),
-        "52W_High": pd.to_numeric(df_52w[high_52_col], errors="coerce"),
-    }).dropna(subset=["52W_High"]).drop_duplicates("Code")
+    # 2. Fetch official BSE 52W High data
+    df_52w_clean = fetch_bse_52w_high_table(session)
+    if df_52w_clean is None or df_52w_clean.empty:
+        raise RuntimeError("Could not fetch BSE 52-Week High data from API.")
 
     # 3. Merge Today's Bhavcopy + 52W High + 5-Day Volume + Industry
     merged = today_df.merge(df_52w_clean, on="Code", how="inner")
@@ -244,10 +237,14 @@ def main():
     master_hist_file = "master_52w_history.csv"
     if os.path.exists(master_hist_file):
         existing_hist = pd.read_csv(master_hist_file, dtype={"Code": str, "Date": str})
-        existing_hist = existing_hist[existing_hist["Date"] != latest_date_str]
+                existing_hist = existing_hist[existing_hist["Date"] != latest_date_str]
         combined_hist = pd.concat([existing_hist, final_df], ignore_index=True)
     else:
         combined_hist = final_df.copy()
-if __name__ == "__main__":
-    main()    
 
+    combined_hist.to_csv(master_hist_file, index=False)
+    print(f"Saved {len(final_df)} rows | Archived {dated_csv} | Master total: {len(combined_hist)} rows.")
+
+
+if __name__ == "__main__":
+    main()
