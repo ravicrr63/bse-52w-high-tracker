@@ -22,7 +22,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add latest_bse_52w_high.csv latest_bse_52w_high.xlsx latest_bse_52w_high.md bse_industry_master.csv master_52w_history.csv history/
+          git add -A
           git commit -m "52W high data: $(date -u +'%Y-%m-%d')" || exit 0
           git pull --rebase
           git push
