@@ -248,6 +248,6 @@ def main():
         combined_hist = pd.concat([existing_hist, final_df], ignore_index=True)
     else:
         combined_hist = final_df.copy()
-    if __name__ == "__main__":
-        main()    
+ if __name__ == "__main__":
+     main()    
 
