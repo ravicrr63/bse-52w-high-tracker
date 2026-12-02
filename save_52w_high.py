@@ -249,5 +249,5 @@ def main():
     else:
         combined_hist = final_df.copy()
     if __name__ == "__main__":
-    main()    
+        main()    
 
