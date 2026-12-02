@@ -237,7 +237,7 @@ def main():
     master_hist_file = "master_52w_history.csv"
     if os.path.exists(master_hist_file):
         existing_hist = pd.read_csv(master_hist_file, dtype={"Code": str, "Date": str})
-                existing_hist = existing_hist[existing_hist["Date"] != latest_date_str]
+        existing_hist = existing_hist[existing_hist["Date"] != latest_date_str]
         combined_hist = pd.concat([existing_hist, final_df], ignore_index=True)
     else:
         combined_hist = final_df.copy()
