@@ -6,10 +6,13 @@ from datetime import datetime, timedelta
 import pandas as pd
 import requests
 
+BASE_WEB = "https://" + "www.bseindia.com"
+BASE_API = "https://" + "api.bseindia.com"
+
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Referer": "https://bseindia.com",
+    "Referer": BASE_WEB + "/",
 }
 
 MASTER_FILE = "bse_industry_master.csv"
@@ -19,7 +22,7 @@ def get_session():
     s = requests.Session()
     s.headers.update(HEADERS)
     try:
-        s.get("https://bseindia.com", timeout=10)
+        s.get(BASE_WEB + "/", timeout=10)
     except Exception:
         pass
     return s
@@ -37,9 +40,9 @@ def fetch_or_load_industry_master(session):
             except Exception:
                 pass
 
-    url = "https://bseindia.com"
+    api_url = BASE_API + "/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active"
     try:
-        resp = session.get(url, timeout=20)
+        resp = session.get(api_url, timeout=20)
         if resp.status_code == 200:
             data = resp.json()
             if isinstance(data, list) and len(data) > 0:
@@ -68,9 +71,9 @@ def fetch_or_load_industry_master(session):
 def download_udiff_bhavcopy(session, target_date):
     """Downloads BSE UDiFF Bhavcopy for a given date."""
     ymd = target_date.strftime("%Y%m%d")
-    url = f"https://bseindia.comdownload/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
+    bhav_url = BASE_WEB + f"/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
     try:
-        r = session.get(url, timeout=15)
+        r = session.get(bhav_url, timeout=15)
         if r.status_code == 200 and len(r.content) > 1000 and b"FinInstrmId" in r.content[:500]:
             df = pd.read_csv(io.BytesIO(r.content))
             return df, target_date.strftime("%Y-%m-%d")
@@ -82,7 +85,7 @@ def download_udiff_bhavcopy(session, target_date):
 def download_52w_high_file(session, target_date):
     """Downloads official BSE 52-Week High/Low ZIP for a given date."""
     dmy = target_date.strftime("%d%m%y")
-    zip_url = f"https://bseindia.comdownloads/Help/file/52WeekHighLow_{dmy}.zip"
+    zip_url = BASE_WEB + f"/downloads/Help/file/52WeekHighLow_{dmy}.zip"
     try:
         r = session.get(zip_url, timeout=15)
         if r.status_code == 200 and len(r.content) > 500:
@@ -245,3 +248,6 @@ def main():
         combined_hist = pd.concat([existing_hist, final_df], ignore_index=True)
     else:
         combined_hist = final_df.copy()
+    if __name__ == "__main__":
+    main()    
+
