@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 import pandas as pd
 import requests
 
-BASE_WEB = "https://" + "://bseindia.com"
-BASE_API = "https://" + "://bseindia.com"
+BASE_WEB = "https://www" + ".bseindia.com"
+BASE_API = "https://api" + ".bseindia.com"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
