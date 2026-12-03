@@ -252,3 +252,4 @@ def main():
     merged["Turnover_Cr"] = (pd.to_numeric(merged["TtlTrfVal"], errors="coerce").fillna(0) / 1e7).round(2)
     merged["Trades"] = pd.to_numeric(merged["TtlNbOfTxsExctd"], errors="coerce").fillna(0).astype(int)
 
+    merged = merged[(merged["CMP"] > 0) & (merged["52W_High"] > 0)].copy()
