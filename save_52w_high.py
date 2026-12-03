@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 import pandas as pd
 import requests
+import yfinance as yf
 
 BASE_WEB = "https://bseindia.com"
 BASE_API = "https://bseindia.com"
@@ -18,6 +19,7 @@ HEADERS = {
 
 MASTER_FILE = "bse_industry_master.csv"
 HISTORY_FILE = "bse_52w_history.csv"
+MCAP_CACHE_FILE = "bse_mcap_cache.csv"
 OUTPUT_FILE = "bse_52w_high_near.csv"
 
 
@@ -32,7 +34,7 @@ def get_session():
 
 
 def fetch_or_load_industry_master(session):
-    """Fetches BSE Equity Master with Industry column and caches it locally in the repo."""
+    """Fetches BSE Equity Master with Industry column and caches it locally."""
     if os.path.exists(MASTER_FILE):
         age_days = (time.time() - os.path.getmtime(MASTER_FILE)) / 86400
         if age_days < 30:
@@ -60,12 +62,9 @@ def fetch_or_load_industry_master(session):
                     })
                     df_master["Industry"] = df_master["Industry"].replace({"": "Unclassified", "-": "Unclassified"})
                     df_master.to_csv(MASTER_FILE, index=False)
-                    print(f"Updated {MASTER_FILE} with {len(df_master)} scrips.")
                     return df_master.drop_duplicates("Code")
-        else:
-            print(f"Industry API returned HTTP {resp.status_code} (likely blocked on cloud IP).")
-    except Exception as e:
-        print(f"Warning: Could not refresh industry master ({e}).")
+    except Exception:
+        pass
 
     if os.path.exists(MASTER_FILE):
         df_m = pd.read_csv(MASTER_FILE, dtype={"Code": str})
@@ -142,6 +141,56 @@ def update_52w_history(session, latest_dt):
     )
 
 
+def fetch_shares_for_codes(code_symbol_pairs):
+    """Fetches & caches total shares via Yahoo Finance (.BO) to compute daily Market Cap in Rs Crores."""
+    cache = {}
+    if os.path.exists(MCAP_CACHE_FILE):
+        try:
+            c_df = pd.read_csv(MCAP_CACHE_FILE, dtype={"Code": str})
+            for _, row in c_df.iterrows():
+                cache[row["Code"]] = (float(row["Shares"]), str(row["Updated"]))
+        except Exception:
+            pass
+
+    today_str = datetime.utcnow().strftime("%Y-%m-%d")
+
+    def get_shares(item):
+        code, sym = item
+        if code in cache:
+            shares, updated = cache[code]
+            try:
+                if (datetime.utcnow() - datetime.strptime(updated, "%Y-%m-%d")).days < 30 and shares > 0:
+                    return code, shares
+            except Exception:
+                pass
+
+        for ticker in [f"{code}.BO", f"{sym}.BO"]:
+            try:
+                info = yf.Ticker(ticker).fast_info
+                shares = getattr(info, "shares", None) or 0
+                if shares > 0:
+                    return code, float(shares)
+            except Exception:
+                continue
+        return code, cache.get(code, (0.0, today_str))[0]
+
+    results = {}
+    with ThreadPoolExecutor(max_workers=10) as executor:
+        futures = {executor.submit(get_shares, pair): pair[0] for pair in code_symbol_pairs}
+        for future in as_completed(futures):
+            c, sh = future.result()
+            results[c] = sh
+            if sh > 0:
+                cache[c] = (sh, today_str)
+
+    if cache:
+        pd.DataFrame(
+            [{"Code": k, "Shares": v[0], "Updated": v[1]} for k, v in cache.items()]
+        ).to_csv(MCAP_CACHE_FILE, index=False)
+
+    return results
+
+
 def main():
     session = get_session()
     industry_df = fetch_or_load_industry_master(session)
@@ -200,43 +249,3 @@ def main():
     merged["52W_High"] = merged[["52W_High", "Day_High"]].max(axis=1)
 
     merged["%_Below_52WH"] = (((merged["52W_High"] - merged["CMP"]) / merged["52W_High"]) * 100).round(2)
-    merged["1D_%"] = (((merged["CMP"] - merged["PrevClose"]) / merged["PrevClose"]) * 100).round(2)
-    merged["52WH_Status"] = merged.apply(
-        lambda r: "YES" if r["Day_High"] >= r["52W_High"] or r["%_Below_52WH"] <= 0 else "NEAR",
-        axis=1,
-    )
-
-    merged["1W_Avg_Vol"] = merged["1W_Avg_Vol"].fillna(merged["Volume"]).round(0)
-    merged["Vol_vs_1W"] = (merged["Volume"] / merged["1W_Avg_Vol"].replace(0, float("nan"))).round(2).fillna(0)
-    merged["Vol_>_1W"] = merged["Vol_vs_1W"].apply(lambda x: "YES" if x > 1.0 else "NO")
-
-    near_52w = merged[merged["%_Below_52WH"] <= 5.0].copy()
-    near_52w = near_52w.sort_values(by=["%_Below_52WH", "Turnover_Cr"], ascending=[True, False])
-
-    name_col = "FinInstrmNm" if "FinInstrmNm" in near_52w.columns else "TckrSymb"
-    out_cols = [
-        "Code",
-        "TckrSymb",
-        name_col,
-        "Industry",
-        "CMP",
-        "Day_High",
-        "52W_High",
-        "%_Below_52WH",
-        "52WH_Status",
-        "1D_%",
-        "Volume",
-        "1W_Avg_Vol",
-        "Vol_vs_1W",
-        "Vol_>_1W",
-        "Turnover_Cr",
-        "Trades",
-    ]
-    out_cols = [c for c in out_cols if c in near_52w.columns]
-
-    near_52w[out_cols].to_csv(OUTPUT_FILE, index=False)
-    print(f"Saved {len(near_52w)} stocks near 52W High to {OUTPUT_FILE} for {latest_date_str}.")
-
-
-if __name__ == "__main__":
-    main()
