@@ -1,5 +1,4 @@
 import os
-import time
 from datetime import datetime, timedelta, timezone
 import pandas as pd
 import requests
@@ -14,14 +13,14 @@ MASTER_CSV = "bse_industry_master.csv"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "application/json, text/plain, */*",
-    "Referer": "https://bseindia.com",
-    "Origin": "https://bseindia.com",
+    "Referer": "https://www.bseindia.com/",
+    "Origin": "https://www.bseindia.com",
 }
 
 
 def fetch_bse_52w_data():
-    """Fetch BSE 52-week high/near equities from BSE API."""
-    url = "https://bseindia.com"
+    """Fetch BSE 52-week high/near equities from BSE API with resilient headers."""
+    url = "https://api.bseindia.com/BseIndiaAPI/api/MktRGainerLoserDataeqto/w"
     params = {
         "GLtype": "52WH",
         "IndxGrp": "AllMkt",
@@ -29,22 +28,52 @@ def fetch_bse_52w_data():
         "orderby": "all",
     }
     session = requests.Session()
-    session.get("https://bseindia.com", headers=HEADERS, timeout=15)
-    resp = session.get(url, headers=HEADERS, params=params, timeout=25)
+    try:
+        session.get("https://www.bseindia.com/", headers=HEADERS, timeout=15)
+    except Exception:
+        pass
+
+    resp = session.get(url, headers=HEADERS, params=params, timeout=30)
     resp.raise_for_status()
     payload = resp.json()
-    records = payload.get("Table", []) if isinstance(payload, dict) else []
+
+    records = []
+    if isinstance(payload, dict):
+        for key in ("Table", "Table1", "data"):
+            if isinstance(payload.get(key), list) and len(payload[key]) > 0:
+                records = payload[key]
+                break
+    elif isinstance(payload, list):
+        records = payload
+
     if not records:
-        raise RuntimeError("Could not fetch BSE 52-Week High data from API")
-    return pd.DataFrame(records)
+        raise RuntimeError(f"Empty records returned from BSE API. Keys: {list(payload.keys()) if isinstance(payload, dict) else type(payload)}")
+
+    df = pd.DataFrame(records)
+    print(f"Fetched {len(df)} raw rows from BSE API. Columns: {list(df.columns)}")
+    return df
+
+
+def resolve_column(df, candidates, default_val=0.0):
+    """Case-insensitive column resolver so BSE API field renames never break the script."""
+    lower_map = {c.lower(): c for c in df.columns}
+    for cand in candidates:
+        if cand.lower() in lower_map:
+            return df[lower_map[cand.lower()]]
+    return pd.Series([default_val] * len(df), index=df.index)
 
 
 def load_industry_master():
     """Load local BSE industry and shares master if available."""
     if os.path.exists(MASTER_CSV):
-        df = pd.read_csv(MASTER_CSV, dtype={"Scrip_Code": str})
-        df["Scrip_Code"] = df["Scrip_Code"].str.strip()
-        return df
+        df = pd.read_csv(MASTER_CSV, dtype=str)
+        df.columns = [c.strip() for c in df.columns]
+        if "Scrip_Code" in df.columns:
+            df["Scrip_Code"] = df["Scrip_Code"].str.strip()
+            for col in ("Industry", "Total_Shares"):
+                if col not in df.columns:
+                    df[col] = "" if col == "Industry" else "0"
+            return df[["Scrip_Code", "Industry", "Total_Shares"]].drop_duplicates("Scrip_Code")
     return pd.DataFrame(columns=["Scrip_Code", "Industry", "Total_Shares"])
 
 
@@ -56,23 +85,24 @@ def update_history(today_df):
     snap.columns = ["Scrip_Code", "Open", "High", "Low", "Close", "Volume"]
     snap.insert(0, "Date", TODAY_STR)
 
-    if os.path.exists(HIST_CSV):
+    if os.path.exists(HIST_CSV) and os.path.getsize(HIST_CSV) > 0:
         hist = pd.read_csv(HIST_CSV, dtype={"Scrip_Code": str, "Date": str})
         hist["Scrip_Code"] = hist["Scrip_Code"].str.strip()
         for col in ["Open", "High", "Low", "Close", "Volume"]:
             if col not in hist.columns:
-                hist[col] = hist["High"] if col in ["Open", "Low", "Close"] else 0.0
-        combined = pd.concat([hist, snap], ignore_index=True)
+                hist[col] = hist["High"] if col in ["Open", "Low", "Close"] and "High" in hist.columns else 0.0
+            hist[col] = pd.to_numeric(hist[col], errors="coerce").fillna(0.0)
+        combined = pd.concat([hist[["Date", "Scrip_Code", "Open", "High", "Low", "Close", "Volume"]], snap], ignore_index=True)
     else:
         combined = snap
 
     combined = combined.drop_duplicates(subset=["Date", "Scrip_Code"], keep="last")
     combined = combined.sort_values(["Scrip_Code", "Date"]).reset_index(drop=True)
 
-    # Retain rolling 370 calendar days
     cutoff = (datetime.now(IST) - timedelta(days=370)).strftime("%Y-%m-%d")
     combined = combined[combined["Date"] >= cutoff]
     combined.to_csv(HIST_CSV, index=False)
+    print(f"Updated {HIST_CSV}: {len(combined)} total historical rows.")
     return combined
 
 
@@ -86,7 +116,6 @@ def compute_darvas_metrics(hist_df):
         cmp_val = float(latest["Close"])
         today_vol = float(latest["Volume"])
 
-        # Inside Bar check (requires >= 2 sessions)
         if n >= 2:
             prev = grp.iloc[-2]
             inside_bar = (
@@ -97,7 +126,6 @@ def compute_darvas_metrics(hist_df):
         else:
             inside_bar = "NA"
 
-        # Multi-day Darvas Box & Runup (requires >= 6 sessions; optimal >= 15)
         if n >= 6:
             prior_box = grp.iloc[max(0, n - 11) : n - 1]
             box_ceiling = round(float(prior_box["High"].max()), 2)
@@ -122,7 +150,6 @@ def compute_darvas_metrics(hist_df):
             avg_10d_vol = float(base_10d["Volume"].mean()) if len(base_10d) > 0 else 0.0
             vol_dryup = round(avg_3d_vol / avg_10d_vol, 2) if avg_10d_vol > 0 else 1.0
 
-            # Classify DarvaX Stage
             tight_base = (runup_20d >= 20.0) and (0 < box_width <= 8.5)
             dist_from_ceiling_pct = (
                 ((cmp_val - box_ceiling) / box_ceiling) * 100 if box_ceiling > 0 else 0.0
@@ -167,33 +194,32 @@ def compute_darvas_metrics(hist_df):
 def main():
     raw_df = fetch_bse_52w_data()
 
-    col_map = {
-        "scrip_cd": "Scrip_Code",
-        "Scrip_cd": "Scrip_Code",
-        "LONG_NAME": "Company_Name",
-        "scripname": "Symbol",
-        "ltradert": "CMP",
-        "change_val": "Change",
-        "change_percent": "1D_%",
-        "High_52week": "52W_High",
-        "Low_52week": "52W_Low",
-        "Open_Rate": "Open",
-        "High_Rate": "Day_High",
-        "Low_Rate": "Day_Low",
-        "trd_vol": "Volume",
-        "trd_val": "Turnover_Lakhs",
+    df = pd.DataFrame()
+    df["Scrip_Code"] = resolve_column(raw_df, ["scrip_cd", "Scrip_cd", "SCRIP_CD", "scripcode"], "").astype(str).str.strip()
+    df["Company_Name"] = resolve_column(raw_df, ["LONG_NAME", "long_name", "CompanyName", "scrip_name"], "").astype(str).str.strip()
+    df["Symbol"] = resolve_column(raw_df, ["scripname", "ScripName", "SYMBOL", "short_name"], "").astype(str).str.strip()
+
+    numeric_specs = {
+        "CMP": ["ltradert", "LTRADERT", "Close", "ltp"],
+        "Change": ["change_val", "CHANGE_VAL", "change"],
+        "1D_%": ["change_percent", "CHANGE_PERCENT", "pchange"],
+        "52W_High": ["High_52week", "HIGH_52WEEK", "52week_high", "High52"],
+        "52W_Low": ["Low_52week", "LOW_52WEEK", "52week_low", "Low52"],
+        "Open": ["Open_Rate", "OPEN_RATE", "open"],
+        "Day_High": ["High_Rate", "HIGH_RATE", "high"],
+        "Day_Low": ["Low_Rate", "LOW_RATE", "low"],
+        "Volume": ["trd_vol", "TRD_VOL", "volume", "No_of_Shares"],
+        "Turnover_Lakhs": ["trd_val", "TRD_VAL", "turnover"],
     }
-    df = raw_df.rename(columns={k: v for k, v in col_map.items() if k in raw_df.columns}).copy()
-    df["Scrip_Code"] = df["Scrip_Code"].astype(str).str.strip()
 
-    num_cols = ["CMP", "1D_%", "52W_High", "Open", "Day_High", "Day_Low", "Volume", "Turnover_Lakhs"]
-    for c in num_cols:
-        if c in df.columns:
-            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
-        else:
-            df[c] = 0.0
+    for target_col, candidates in numeric_specs.items():
+        series = resolve_column(raw_df, candidates, 0.0)
+        df[target_col] = pd.to_numeric(series.astype(str).str.replace(",", "", regex=False), errors="coerce").fillna(0.0)
 
-    df["%_Below_52WH"] = ((df["52W_High"] - df["CMP"]) / df["52W_High"].replace(0, pd.NA) * 100).round(2).fillna(0.0)
+    df = df[df["Scrip_Code"] != ""].copy()
+    df = df[df["52W_High"] > 0].copy()
+
+    df["%_Below_52WH"] = (((df["52W_High"] - df["CMP"]) / df["52W_High"]) * 100).round(2)
     df = df[df["%_Below_52WH"] <= 5.0].copy()
     df["52WH_Status"] = df["%_Below_52WH"].apply(lambda x: "YES" if x <= 0.1 else "NEAR")
     df["Turnover_Cr"] = (df["Turnover_Lakhs"] / 100.0).round(2)
@@ -211,7 +237,7 @@ def main():
     df.insert(0, "Date", TODAY_STR)
     df = df.sort_values(["Pattern_Stage", "1D_%"], ascending=[True, False]).reset_index(drop=True)
     df.to_csv(NEAR_CSV, index=False)
-    print(f"Saved {len(df)} rows to {NEAR_CSV} on {TODAY_STR}")
+    print(f"SUCCESS: Saved {len(df)} rows to {NEAR_CSV} on {TODAY_STR}")
 
 
 if __name__ == "__main__":
