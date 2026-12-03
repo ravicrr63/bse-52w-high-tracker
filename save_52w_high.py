@@ -253,3 +253,55 @@ def main():
     merged["Trades"] = pd.to_numeric(merged["TtlNbOfTxsExctd"], errors="coerce").fillna(0).astype(int)
 
     merged = merged[(merged["CMP"] > 0) & (merged["52W_High"] > 0)].copy()
+        merged["52W_High"] = merged[["52W_High", "Day_High"]].max(axis=1)
+
+    merged["%_Below_52WH"] = (((merged["52W_High"] - merged["CMP"]) / merged["52W_High"]) * 100).round(2)
+    merged["1D_%"] = (((merged["CMP"] - merged["PrevClose"]) / merged["PrevClose"]) * 100).round(2)
+    merged["52WH_Status"] = merged.apply(
+        lambda r: "YES" if r["Day_High"] >= r["52W_High"] or r["%_Below_52WH"] <= 0 else "NEAR",
+        axis=1,
+    )
+
+    merged["1W_Avg_Vol"] = merged["1W_Avg_Vol"].fillna(merged["Volume"]).round(0)
+    merged["Vol_vs_1W"] = (merged["Volume"] / merged["1W_Avg_Vol"].replace(0, float("nan"))).round(2).fillna(0)
+    merged["Vol_>_1W"] = merged["Vol_vs_1W"].apply(lambda x: "YES" if x > 1.0 else "NO")
+
+    near_52w = merged[merged["%_Below_52WH"] <= 5.0].copy()
+
+    # Compute Market Cap (in Rs Crores) = (CMP * Total Shares) / 1e7
+    pairs = list(zip(near_52w["Code"].astype(str), near_52w["TckrSymb"].astype(str)))
+    shares_map = fetch_shares_for_codes(pairs)
+    near_52w["Shares"] = near_52w["Code"].map(shares_map).fillna(0)
+    near_52w["Market_Cap_Cr"] = ((near_52w["CMP"] * near_52w["Shares"]) / 1e7).round(2)
+
+    near_52w = near_52w.sort_values(by=["%_Below_52WH", "Turnover_Cr"], ascending=[True, False])
+
+    name_col = "FinInstrmNm" if "FinInstrmNm" in near_52w.columns else "TckrSymb"
+    out_cols = [
+        "Code",
+        "TckrSymb",
+        name_col,
+        "Industry",
+        "CMP",
+        "Market_Cap_Cr",
+        "Day_High",
+        "52W_High",
+        "%_Below_52WH",
+        "52WH_Status",
+        "1D_%",
+        "Volume",
+        "1W_Avg_Vol",
+        "Vol_vs_1W",
+        "Vol_>_1W",
+        "Turnover_Cr",
+        "Trades",
+    ]
+    out_cols = [c for c in out_cols if c in near_52w.columns]
+
+    near_52w[out_cols].to_csv(OUTPUT_FILE, index=False)
+    print(f"Saved {len(near_52w)} stocks near 52W High (with Market_Cap_Cr) to {OUTPUT_FILE} for {latest_date_str}.")
+
+
+if __name__ == "__main__":
+    main()
+
