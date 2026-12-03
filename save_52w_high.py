@@ -14,7 +14,6 @@ except ModuleNotFoundError:
     subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "yfinance"])
     import yfinance as yf
 
-
 BASE_WEB = "https://bseindia.com"
 BASE_API = "https://bseindia.com"
 
@@ -251,9 +250,3 @@ def main():
     merged["Day_High"] = pd.to_numeric(merged["HghPric"], errors="coerce")
     merged["Volume"] = pd.to_numeric(merged["TtlTradgVol"], errors="coerce").fillna(0)
     merged["Turnover_Cr"] = (pd.to_numeric(merged["TtlTrfVal"], errors="coerce").fillna(0) / 1e7).round(2)
-    merged["Trades"] = pd.to_numeric(merged["TtlNbOfTxsExctd"], errors="coerce").fillna(0).astype(int)
-
-    merged = merged[(merged["CMP"] > 0) & (merged["52W_High"] > 0)].copy()
-    merged["52W_High"] = merged[["52W_High", "Day_High"]].max(axis=1)
-
-    merged["%_Below_52WH"] = (((merged["52W_High"] - merged["CMP"]) / merged["52W_High"]) * 100).round(2)
