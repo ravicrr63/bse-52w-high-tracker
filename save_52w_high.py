@@ -1,300 +1,217 @@
-import io
 import os
-import subprocess
-import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import pandas as pd
 import requests
 
-try:
-    import yfinance as yf
-except ModuleNotFoundError:
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "yfinance"])
-    import yfinance as yf
+IST = timezone(timedelta(hours=5, minutes=30))
+TODAY_STR = datetime.now(IST).strftime("%Y-%m-%d")
 
-BASE_WEB = "https://www.bseindia.com"
-BASE_API = "https://api.bseindia.com"
+NEAR_CSV = "bse_52w_high_near.csv"
+HIST_CSV = "bse_52w_history.csv"
+MASTER_CSV = "bse_industry_master.csv"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Referer": BASE_WEB + "/",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Referer": "https://bseindia.com",
+    "Origin": "https://bseindia.com",
 }
 
-MASTER_FILE = "bse_industry_master.csv"
-HISTORY_FILE = "bse_52w_history.csv"
-MCAP_CACHE_FILE = "bse_mcap_cache.csv"
-OUTPUT_FILE = "bse_52w_high_near.csv"
+
+def fetch_bse_52w_data():
+    """Fetch BSE 52-week high/near equities from BSE API."""
+    url = "https://bseindia.com"
+    params = {
+        "GLtype": "52WH",
+        "IndxGrp": "AllMkt",
+        "IndxGrpval": "AllMkt",
+        "orderby": "all",
+    }
+    session = requests.Session()
+    session.get("https://bseindia.com", headers=HEADERS, timeout=15)
+    resp = session.get(url, headers=HEADERS, params=params, timeout=25)
+    resp.raise_for_status()
+    payload = resp.json()
+    records = payload.get("Table", []) if isinstance(payload, dict) else []
+    if not records:
+        raise RuntimeError("Could not fetch BSE 52-Week High data from API")
+    return pd.DataFrame(records)
 
 
-def get_session():
-    s = requests.Session()
-    s.headers.update(HEADERS)
-    try:
-        s.get(BASE_WEB + "/", timeout=10)
-    except Exception:
-        pass
-    return s
+def load_industry_master():
+    """Load local BSE industry and shares master if available."""
+    if os.path.exists(MASTER_CSV):
+        df = pd.read_csv(MASTER_CSV, dtype={"Scrip_Code": str})
+        df["Scrip_Code"] = df["Scrip_Code"].str.strip()
+        return df
+    return pd.DataFrame(columns=["Scrip_Code", "Industry", "Total_Shares"])
 
 
-def fetch_or_load_industry_master(session):
-    if os.path.exists(MASTER_FILE):
-        age_days = (time.time() - os.path.getmtime(MASTER_FILE)) / 86400
-        if age_days < 30:
-            try:
-                df_m = pd.read_csv(MASTER_FILE, dtype={"Code": str})
-                if not df_m.empty and "Industry" in df_m.columns:
-                    return df_m[["Code", "Industry"]].drop_duplicates("Code")
-            except Exception:
-                pass
+def update_history(today_df):
+    """Append today's OHLCV snapshot to bse_52w_history.csv and keep last 370 days."""
+    snap = today_df[
+        ["Scrip_Code", "Open", "Day_High", "Day_Low", "CMP", "Volume"]
+    ].copy()
+    snap.columns = ["Scrip_Code", "Open", "High", "Low", "Close", "Volume"]
+    snap.insert(0, "Date", TODAY_STR)
 
-    api_url = BASE_API + "/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active"
-    try:
-        api_headers = {**HEADERS, "Accept": "application/json, text/plain, */*", "Origin": BASE_WEB}
-        resp = session.get(api_url, headers=api_headers, timeout=20)
-        if resp.status_code == 200:
-            data = resp.json()
-            if isinstance(data, list) and len(data) > 0:
-                df_raw = pd.DataFrame(data)
-                code_col = next((c for c in df_raw.columns if "scrip_cd" in c.lower()), None)
-                ind_col = next((c for c in df_raw.columns if "industry" in c.lower()), None)
-                if code_col and ind_col:
-                    df_master = pd.DataFrame({
-                        "Code": df_raw[code_col].astype(str).str.strip(),
-                        "Industry": df_raw[ind_col].fillna("Unclassified").astype(str).str.strip(),
-                    })
-                    df_master["Industry"] = df_master["Industry"].replace({"": "Unclassified", "-": "Unclassified"})
-                    df_master.to_csv(MASTER_FILE, index=False)
-                    return df_master.drop_duplicates("Code")
-    except Exception:
-        pass
-
-    if os.path.exists(MASTER_FILE):
-        df_m = pd.read_csv(MASTER_FILE, dtype={"Code": str})
-        return df_m[["Code", "Industry"]].drop_duplicates("Code")
-
-    return pd.DataFrame(columns=["Code", "Industry"])
-
-
-def download_udiff_bhavcopy(session, target_date):
-    ymd = target_date.strftime("%Y%m%d")
-    d_str = target_date.strftime("%Y-%m-%d")
-    bhav_url = BASE_WEB + f"/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
-    try:
-        r = session.get(bhav_url, timeout=15)
-        if r.status_code == 200 and len(r.content) > 1000 and b"FinInstrmId" in r.content[:500]:
-            df = pd.read_csv(io.BytesIO(r.content))
-            return d_str, df
-    except Exception:
-        pass
-    return d_str, None
-
-
-def update_52w_history(session, latest_dt):
-    cutoff_str = (latest_dt - timedelta(days=365)).strftime("%Y-%m-%d")
-
-    if os.path.exists(HISTORY_FILE):
-        hist_df = pd.read_csv(HISTORY_FILE, dtype={"Code": str, "Date": str, "High": float})
-        hist_df = hist_df[hist_df["Date"] >= cutoff_str].copy()
-        existing_dates = set(hist_df["Date"].unique())
-        days_to_check = 15
+    if os.path.exists(HIST_CSV):
+        hist = pd.read_csv(HIST_CSV, dtype={"Scrip_Code": str, "Date": str})
+        hist["Scrip_Code"] = hist["Scrip_Code"].str.strip()
+        for col in ["Open", "High", "Low", "Close", "Volume"]:
+            if col not in hist.columns:
+                hist[col] = hist["High"] if col in ["Open", "Low", "Close"] else 0.0
+        combined = pd.concat([hist, snap], ignore_index=True)
     else:
-        print("No local 52W history found. Backfilling 365 days of Bhavcopies...")
-        hist_df = pd.DataFrame(columns=["Code", "Date", "High"])
-        existing_dates = set()
-        days_to_check = 366
+        combined = snap
 
-    candidate_dates = []
-    for days_back in range(0, days_to_check):
-        dt = latest_dt - timedelta(days=days_back)
-        if dt.weekday() < 5 and dt.strftime("%Y-%m-%d") not in existing_dates:
-            candidate_dates.append(dt)
+    combined = combined.drop_duplicates(subset=["Date", "Scrip_Code"], keep="last")
+    combined = combined.sort_values(["Scrip_Code", "Date"]).reset_index(drop=True)
 
-    new_records = []
-    if candidate_dates:
-        with ThreadPoolExecutor(max_workers=8) as executor:
-            futures = {executor.submit(download_udiff_bhavcopy, session, dt): dt for dt in candidate_dates}
-            for future in as_completed(futures):
-                d_str, df_b = future.result()
-                if df_b is not None and not df_b.empty and "HghPric" in df_b.columns:
-                    sub = pd.DataFrame({
-                        "Code": df_b["FinInstrmId"].astype(str).str.strip(),
-                        "Date": d_str,
-                        "High": pd.to_numeric(df_b["HghPric"], errors="coerce"),
-                    }).dropna(subset=["High"])
-                    sub = sub[sub["High"] > 0]
-                    new_records.append(sub)
-
-    if new_records:
-        hist_df = pd.concat([hist_df] + new_records, ignore_index=True)
-        hist_df = hist_df[hist_df["Date"] >= cutoff_str]
-        hist_df = hist_df.drop_duplicates(subset=["Code", "Date"], keep="last")
-        hist_df.to_csv(HISTORY_FILE, index=False)
-        print(f"Saved {HISTORY_FILE} ({hist_df['Date'].nunique()} trading days cached).")
-
-    if hist_df.empty:
-        raise RuntimeError("Could not build 52-Week High history from Bhavcopy files.")
-
-    return (
-        hist_df.groupby("Code", as_index=False)["High"]
-        .max()
-        .rename(columns={"High": "52W_High"})
-    )
+    # Retain rolling 370 calendar days
+    cutoff = (datetime.now(IST) - timedelta(days=370)).strftime("%Y-%m-%d")
+    combined = combined[combined["Date"] >= cutoff]
+    combined.to_csv(HIST_CSV, index=False)
+    return combined
 
 
-def fetch_shares_for_codes(code_symbol_pairs):
-    cache = {}
-    if os.path.exists(MCAP_CACHE_FILE):
-        try:
-            c_df = pd.read_csv(MCAP_CACHE_FILE, dtype={"Code": str})
-            for _, row in c_df.iterrows():
-                cache[row["Code"]] = (float(row["Shares"]), str(row["Updated"]))
-        except Exception:
-            pass
+def compute_darvas_metrics(hist_df):
+    """Calculate RATNAVEER / URBANCO style DarvaX pattern metrics per scrip."""
+    results = []
+    for scrip, grp in hist_df.groupby("Scrip_Code", sort=False):
+        grp = grp.sort_values("Date").reset_index(drop=True)
+        n = len(grp)
+        latest = grp.iloc[-1]
+        cmp_val = float(latest["Close"])
+        today_vol = float(latest["Volume"])
 
-    today_str = datetime.utcnow().strftime("%Y-%m-%d")
+        # Inside Bar check (requires >= 2 sessions)
+        if n >= 2:
+            prev = grp.iloc[-2]
+            inside_bar = (
+                "YES"
+                if (latest["High"] <= prev["High"] and latest["Low"] >= prev["Low"])
+                else "NO"
+            )
+        else:
+            inside_bar = "NA"
 
-    def get_shares(item):
-        code, sym = item
-        if code in cache:
-            shares, updated = cache[code]
-            try:
-                if (datetime.utcnow() - datetime.strptime(updated, "%Y-%m-%d")).days < 30 and shares > 0:
-                    return code, shares
-            except Exception:
-                pass
+        # Multi-day Darvas Box & Runup (requires >= 6 sessions; optimal >= 15)
+        if n >= 6:
+            prior_box = grp.iloc[max(0, n - 11) : n - 1]
+            box_ceiling = round(float(prior_box["High"].max()), 2)
+            box_floor = round(float(prior_box["Low"].min()), 2)
+            box_width = (
+                round(((box_ceiling - box_floor) / box_ceiling) * 100, 2)
+                if box_ceiling > 0
+                else 0.0
+            )
 
-        for ticker in [f"{code}.BO", f"{sym}.BO"]:
-            try:
-                info = yf.Ticker(ticker).fast_info
-                shares = getattr(info, "shares", None) or 0
-                if shares > 0:
-                    return code, float(shares)
-            except Exception:
-                continue
-        return code, cache.get(code, (0.0, today_str))[0]
+            runup_window = grp.iloc[max(0, n - 26) : max(1, n - 5)]
+            swing_low = float(runup_window["Low"].min())
+            runup_20d = (
+                round(((box_ceiling - swing_low) / swing_low) * 100, 2)
+                if swing_low > 0
+                else 0.0
+            )
 
-    results = {}
-    with ThreadPoolExecutor(max_workers=10) as executor:
-        futures = {executor.submit(get_shares, pair): pair[0] for pair in code_symbol_pairs}
-        for future in as_completed(futures):
-            c, sh = future.result()
-            results[c] = sh
-            if sh > 0:
-                cache[c] = (sh, today_str)
+            recent_3d = grp.iloc[max(0, n - 3) :]
+            base_10d = grp.iloc[max(0, n - 13) : max(1, n - 3)]
+            avg_3d_vol = float(recent_3d["Volume"].mean())
+            avg_10d_vol = float(base_10d["Volume"].mean()) if len(base_10d) > 0 else 0.0
+            vol_dryup = round(avg_3d_vol / avg_10d_vol, 2) if avg_10d_vol > 0 else 1.0
 
-    if cache:
-        pd.DataFrame(
-            [{"Code": k, "Shares": v[0], "Updated": v[1]} for k, v in cache.items()]
-        ).to_csv(MCAP_CACHE_FILE, index=False)
+            # Classify DarvaX Stage
+            tight_base = (runup_20d >= 20.0) and (0 < box_width <= 8.5)
+            dist_from_ceiling_pct = (
+                ((cmp_val - box_ceiling) / box_ceiling) * 100 if box_ceiling > 0 else 0.0
+            )
 
-    return results
+            if tight_base and cmp_val > box_ceiling and today_vol >= (avg_10d_vol * 1.5):
+                stage = "STAGE_4_BREAKOUT"
+            elif (
+                runup_20d >= 20.0
+                and -1.5 <= dist_from_ceiling_pct <= 1.5
+                and today_vol <= (avg_10d_vol * 0.85)
+            ):
+                stage = "STAGE_3_RETEST"
+            elif tight_base and cmp_val <= box_ceiling and vol_dryup <= 0.75:
+                stage = "STAGE_2_IN_BOX"
+            else:
+                stage = "NONE"
+        else:
+            box_ceiling = round(float(latest["High"]), 2)
+            box_floor = round(float(latest["Low"]), 2)
+            box_width = 0.0
+            runup_20d = 0.0
+            vol_dryup = 1.0
+            stage = "INSUFFICIENT_HISTORY"
+
+        results.append(
+            {
+                "Scrip_Code": scrip,
+                "Runup_20D_%": runup_20d,
+                "Box_Width_10D_%": box_width,
+                "Box_Ceiling": box_ceiling,
+                "Box_Floor": box_floor,
+                "Vol_DryUp_Ratio": vol_dryup,
+                "Inside_Bar": inside_bar,
+                "Pattern_Stage": stage,
+            }
+        )
+
+    return pd.DataFrame(results)
 
 
 def main():
-    session = get_session()
-    industry_df = fetch_or_load_industry_master(session)
+    raw_df = fetch_bse_52w_data()
 
-    bhav_list = []
-    latest_date_str = None
-    latest_dt = None
-    ist_now = datetime.utcnow() + timedelta(hours=5, minutes=30)
+    col_map = {
+        "scrip_cd": "Scrip_Code",
+        "Scrip_cd": "Scrip_Code",
+        "LONG_NAME": "Company_Name",
+        "scripname": "Symbol",
+        "ltradert": "CMP",
+        "change_val": "Change",
+        "change_percent": "1D_%",
+        "High_52week": "52W_High",
+        "Low_52week": "52W_Low",
+        "Open_Rate": "Open",
+        "High_Rate": "Day_High",
+        "Low_Rate": "Day_Low",
+        "trd_vol": "Volume",
+        "trd_val": "Turnover_Lakhs",
+    }
+    df = raw_df.rename(columns={k: v for k, v in col_map.items() if k in raw_df.columns}).copy()
+    df["Scrip_Code"] = df["Scrip_Code"].astype(str).str.strip()
 
-    for days_back in range(0, 15):
-        dt = ist_now - timedelta(days=days_back)
-        if dt.weekday() >= 5:
-            continue
-        d_str, df_b = download_udiff_bhavcopy(session, dt)
-        if df_b is not None and not df_b.empty:
-            bhav_list.append((d_str, df_b))
-            if latest_date_str is None:
-                latest_date_str = d_str
-                latest_dt = dt
-        if len(bhav_list) == 6:
-            break
+    num_cols = ["CMP", "1D_%", "52W_High", "Open", "Day_High", "Day_Low", "Volume", "Turnover_Lakhs"]
+    for c in num_cols:
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
+        else:
+            df[c] = 0.0
 
-    if not bhav_list:
-        raise RuntimeError("Could not fetch recent BSE Bhavcopy files.")
+    df["%_Below_52WH"] = ((df["52W_High"] - df["CMP"]) / df["52W_High"].replace(0, pd.NA) * 100).round(2).fillna(0.0)
+    df = df[df["%_Below_52WH"] <= 5.0].copy()
+    df["52WH_Status"] = df["%_Below_52WH"].apply(lambda x: "YES" if x <= 0.1 else "NEAR")
+    df["Turnover_Cr"] = (df["Turnover_Lakhs"] / 100.0).round(2)
 
-    print(f"Latest Bhavcopy Date: {latest_date_str} | Loaded {len(bhav_list)} trading days.")
+    master = load_industry_master()
+    df = df.merge(master, on="Scrip_Code", how="left")
+    df["Industry"] = df["Industry"].fillna("Unknown")
+    df["Total_Shares"] = pd.to_numeric(df["Total_Shares"], errors="coerce").fillna(0.0)
+    df["Market_Cap_Cr"] = ((df["CMP"] * df["Total_Shares"]) / 1e7).round(2)
 
-    _, today_df = bhav_list[0]
-    today_df["Code"] = today_df["FinInstrmId"].astype(str).str.strip()
+    hist_df = update_history(df)
+    darvas_df = compute_darvas_metrics(hist_df)
+    df = df.merge(darvas_df, on="Scrip_Code", how="left")
 
-    hist_dfs = [df for _, df in bhav_list[1:]] if len(bhav_list) > 1 else [today_df]
-    hist_all = pd.concat(hist_dfs, ignore_index=True)
-    hist_all["Code"] = hist_all["FinInstrmId"].astype(str).str.strip()
-    avg_vol = (
-        hist_all.groupby("Code")["TtlTradgVol"]
-        .mean()
-        .reset_index()
-        .rename(columns={"TtlTradgVol": "1W_Avg_Vol"})
-    )
-
-    df_52w_clean = update_52w_history(session, latest_dt)
-
-    merged = today_df.merge(df_52w_clean, on="Code", how="inner")
-    merged = merged.merge(avg_vol, on="Code", how="left")
-    merged = merged.merge(industry_df, on="Code", how="left")
-    merged["Industry"] = merged["Industry"].fillna("Unclassified")
-
-    merged["CMP"] = pd.to_numeric(merged["ClsPric"], errors="coerce")
-    merged["PrevClose"] = pd.to_numeric(merged["PrvsClsgPric"], errors="coerce")
-    merged["Day_High"] = pd.to_numeric(merged["HghPric"], errors="coerce")
-    merged["Volume"] = pd.to_numeric(merged["TtlTradgVol"], errors="coerce").fillna(0)
-    merged["Turnover_Cr"] = (pd.to_numeric(merged["TtlTrfVal"], errors="coerce").fillna(0) / 1e7).round(2)
-    merged["Trades"] = pd.to_numeric(merged["TtlNbOfTxsExctd"], errors="coerce").fillna(0).astype(int)
-
-    merged = merged[(merged["CMP"] > 0) & (merged["52W_High"] > 0)].copy()
-    merged["52W_High"] = merged[["52W_High", "Day_High"]].max(axis=1)
-
-    merged["%_Below_52WH"] = (((merged["52W_High"] - merged["CMP"]) / merged["52W_High"]) * 100).round(2)
-    merged["1D_%"] = (((merged["CMP"] - merged["PrevClose"]) / merged["PrevClose"]) * 100).round(2)
-    merged["52WH_Status"] = merged.apply(
-        lambda r: "YES" if r["Day_High"] >= r["52W_High"] or r["%_Below_52WH"] <= 0 else "NEAR",
-        axis=1,
-    )
-
-    merged["1W_Avg_Vol"] = merged["1W_Avg_Vol"].fillna(merged["Volume"]).round(0)
-    merged["Vol_vs_1W"] = (merged["Volume"] / merged["1W_Avg_Vol"].replace(0, float("nan"))).round(2).fillna(0)
-    merged["Vol_>_1W"] = merged["Vol_vs_1W"].apply(lambda x: "YES" if x > 1.0 else "NO")
-
-    near_52w = merged[merged["%_Below_52WH"] <= 5.0].copy()
-
-    pairs = list(zip(near_52w["Code"].astype(str), near_52w["TckrSymb"].astype(str)))
-    shares_map = fetch_shares_for_codes(pairs)
-    near_52w["Shares"] = near_52w["Code"].map(shares_map).fillna(0)
-    near_52w["Market_Cap_Cr"] = ((near_52w["CMP"] * near_52w["Shares"]) / 1e7).round(2)
-
-    near_52w = near_52w.sort_values(by=["%_Below_52WH", "Turnover_Cr"], ascending=[True, False])
-
-    name_col = "FinInstrmNm" if "FinInstrmNm" in near_52w.columns else "TckrSymb"
-    out_cols = [
-        "Code",
-        "TckrSymb",
-        name_col,
-        "Industry",
-        "CMP",
-        "Market_Cap_Cr",
-        "Day_High",
-        "52W_High",
-        "%_Below_52WH",
-        "52WH_Status",
-        "1D_%",
-        "Volume",
-        "1W_Avg_Vol",
-        "Vol_vs_1W",
-        "Vol_>_1W",
-        "Turnover_Cr",
-        "Trades",
-    ]
-    out_cols = [c for c in out_cols if c in near_52w.columns]
-
-    near_52w[out_cols].to_csv(OUTPUT_FILE, index=False)
-    print(f"Saved {len(near_52w)} stocks near 52W High (with Market_Cap_Cr) to {OUTPUT_FILE} for {latest_date_str}.")
+    df.insert(0, "Date", TODAY_STR)
+    df = df.sort_values(["Pattern_Stage", "1D_%"], ascending=[True, False]).reset_index(drop=True)
+    df.to_csv(NEAR_CSV, index=False)
+    print(f"Saved {len(df)} rows to {NEAR_CSV} on {TODAY_STR}")
 
 
 if __name__ == "__main__":
