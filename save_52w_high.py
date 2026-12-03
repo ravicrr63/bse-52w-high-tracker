@@ -90,20 +90,16 @@ def download_udiff_bhavcopy(session, target_date):
 
 
 def update_52w_history(session, latest_dt):
-    """
-    Maintains a compact rolling 365-day daily high history file (Code, Date, High)
-    using BSE UDiFF Bhavcopies so we don't depend on blocked BSE JSON APIs.
-    """
+    """Maintains a rolling 365-day daily high history file (Code, Date, High)."""
     cutoff_str = (latest_dt - timedelta(days=365)).strftime("%Y-%m-%d")
 
     if os.path.exists(HISTORY_FILE):
         hist_df = pd.read_csv(HISTORY_FILE, dtype={"Code": str, "Date": str, "High": float})
         hist_df = hist_df[hist_df["Date"] >= cutoff_str].copy()
         existing_dates = set(hist_df["Date"].unique())
-        # Only check the last 15 days to fill any recent gaps
         days_to_check = 15
     else:
-        print("No local 52W history found. Backfilling 365 days of Bhavcopies (first run only)...")
+        print("No local 52W history found. Backfilling 365 days of Bhavcopies...")
         hist_df = pd.DataFrame(columns=["Code", "Date", "High"])
         existing_dates = set()
         days_to_check = 366
@@ -139,23 +135,20 @@ def update_52w_history(session, latest_dt):
     if hist_df.empty:
         raise RuntimeError("Could not build 52-Week High history from Bhavcopy files.")
 
-    df_52w = (
+    return (
         hist_df.groupby("Code", as_index=False)["High"]
         .max()
         .rename(columns={"High": "52W_High"})
     )
-    return df_52w
 
 
 def main():
     session = get_session()
     industry_df = fetch_or_load_industry_master(session)
 
-    # 1. Fetch last 6 valid trading days of Bhavcopy (for today + 5-day avg volume)
     bhav_list = []
     latest_date_str = None
     latest_dt = None
-
     ist_now = datetime.utcnow() + timedelta(hours=5, minutes=30)
 
     for days_back in range(0, 15):
@@ -176,11 +169,9 @@ def main():
 
     print(f"Latest Bhavcopy Date: {latest_date_str} | Loaded {len(bhav_list)} trading days.")
 
-    # Latest day dataframe
     _, today_df = bhav_list[0]
     today_df["Code"] = today_df["FinInstrmId"].astype(str).str.strip()
 
-    # Calculate 5-day average volume across previous 5 sessions
     hist_dfs = [df for _, df in bhav_list[1:]] if len(bhav_list) > 1 else [today_df]
     hist_all = pd.concat(hist_dfs, ignore_index=True)
     hist_all["Code"] = hist_all["FinInstrmId"].astype(str).str.strip()
@@ -191,16 +182,13 @@ def main():
         .rename(columns={"TtlTradgVol": "1W_Avg_Vol"})
     )
 
-    # 2. Compute true 52-Week High from rolling Bhavcopy history
     df_52w_clean = update_52w_history(session, latest_dt)
 
-    # 3. Merge Today's Bhavcopy + 52W High + 5-Day Volume + Industry
     merged = today_df.merge(df_52w_clean, on="Code", how="inner")
     merged = merged.merge(avg_vol, on="Code", how="left")
     merged = merged.merge(industry_df, on="Code", how="left")
     merged["Industry"] = merged["Industry"].fillna("Unclassified")
 
-    # Clean numeric fields
     merged["CMP"] = pd.to_numeric(merged["ClsPric"], errors="coerce")
     merged["PrevClose"] = pd.to_numeric(merged["PrvsClsgPric"], errors="coerce")
     merged["Day_High"] = pd.to_numeric(merged["HghPric"], errors="coerce")
@@ -209,8 +197,6 @@ def main():
     merged["Trades"] = pd.to_numeric(merged["TtlNbOfTxsExctd"], errors="coerce").fillna(0).astype(int)
 
     merged = merged[(merged["CMP"] > 0) & (merged["52W_High"] > 0)].copy()
-
-    # Ensure 52W_High includes today's intraday high
     merged["52W_High"] = merged[["52W_High", "Day_High"]].max(axis=1)
 
     merged["%_Below_52WH"] = (((merged["52W_High"] - merged["CMP"]) / merged["52W_High"]) * 100).round(2)
@@ -224,7 +210,6 @@ def main():
     merged["Vol_vs_1W"] = (merged["Volume"] / merged["1W_Avg_Vol"].replace(0, float("nan"))).round(2).fillna(0)
     merged["Vol_>_1W"] = merged["Vol_vs_1W"].apply(lambda x: "YES" if x > 1.0 else "NO")
 
-    # Keep stocks within 5% of 52W High
     near_52w = merged[merged["%_Below_52WH"] <= 5.0].copy()
     near_52w = near_52w.sort_values(by=["%_Below_52WH", "Turnover_Cr"], ascending=[True, False])
 
@@ -235,3 +220,23 @@ def main():
         name_col,
         "Industry",
         "CMP",
+        "Day_High",
+        "52W_High",
+        "%_Below_52WH",
+        "52WH_Status",
+        "1D_%",
+        "Volume",
+        "1W_Avg_Vol",
+        "Vol_vs_1W",
+        "Vol_>_1W",
+        "Turnover_Cr",
+        "Trades",
+    ]
+    out_cols = [c for c in out_cols if c in near_52w.columns]
+
+    near_52w[out_cols].to_csv(OUTPUT_FILE, index=False)
+    print(f"Saved {len(near_52w)} stocks near 52W High to {OUTPUT_FILE} for {latest_date_str}.")
+
+
+if __name__ == "__main__":
+    main()
