@@ -23,32 +23,25 @@ HEADERS = {
 
 VALID_EQUITY_GROUPS = {"A", "B", "T", "X", "XT", "Z", "M", "MT", "MS"}
 
-# Catch concatenated & spaced ETF/MF/Index/Debt/Gold/Silver/Liquid/SGB/REIT names
+# Non-capturing groups (?:...) eliminate pandas str.contains UserWarning
 JUNK_NAME_PATTERN = re.compile(
-    r"("
-    r"ETF|EXCHANGE\s*TRADED|MUTUAL\s*FUND|INDEX\s*FUND|LIQUID|GILT|GOLD|SILVER|"
-    r"BEES|NIFTY|SENSEX|NEXT\s*50|MIDCAP|SMALLCAP|MOMENTUM|ALPHA|LOW\s*VOL|QUALITY|"
-    r"VALUE\s*20|NV20|CONSUMPTION|INFRA|PHARMA\s*ETF|IT\s*ETF|BANK\s*ETF|PSU\s*BANK|"
-    r"AUTO\s*ETF|FMCG\s*ETF|HEALTHCARE\s*ETF|COMMODITIES|MULTICAP|FLEXICAP|ELSS|"
-    r"BHARAT\s*22|CPSE|BOND|DEBENTURE|NCD|SGB|SOVEREIGN\s*GOLD|REIT|INVIT|"
-    r"WARRANT|RIGHTS|PARTLY\s*PAID|PREFERENCE|PREF\b|TRUST|TREASURY|G-SEC|SDL|T-BILL|"
-    r"AMC\b|ASSET\s*MANAGEMENT|FUND\b|FOF\b|PLAN\b|GROWTH\b|IDCW|DIVIDEND\s*OPTION|"
-    r"DIRECT\s*PLAN|REGULAR\s*PLAN|MATURITY|SERIES\s*[0-9IVX]+|TRANCHE"
-    r")",
+    r"(?:ETF|EXCHANGE TRADED|MUTUAL FUND|INDEX FUND|LIQUID|LIQID|GILT|GSEC|G-SEC|"
+    r"GOLD|SILVER|BEES|IETF|SETF|NIFTY|SENSEX|NEXT 50|MIDCAP|SMALLCAP|MOMENTUM|"
+    r"ALPHA|LOW VOL|BOND|DEBENTURE|NCD|SGB|SOVEREIGN GOLD|REIT|INVIT|WARRANT|"
+    r"RIGHTS|PARTLY PAID|PREFERENCE|PREF|TRUST|TREASURY|SDL|T-BILL|FOF|IDCW|AMC)",
     flags=re.IGNORECASE,
 )
 
-# Catch BSE/NSE ETF & fund ticker patterns (e.g., NIFTYBEES, ICICIB22, SETFNIF50, LIQUIDCASE, GROWWLIQID, HDFCSML250, MOGSEC, SGBMAR31IV)
 JUNK_SYMBOL_PATTERN = re.compile(
-    r"("
-    r"BEES|ETF|IETF|SETF|NETF|KOTAK|ICICI|HDFC|SBI|AXIS|UTI|NIPPON|MOTILAL|MIRAE|"
-    r"EDELWEISS|DSP|ABSL|BIRLA|TATA|QUANT|GROWW|ZERODHA|ANGEL|BANDHAN|LICMF|BARODA|"
-    r"CANARA|FRANKLIN|HSBC|INVESCO|MAHINDRA|PGIM|PPFAS|SUNDARAM|UNION|WHITE|"
-    r"LIQUID|LIQID|CASE|GOLD|SILVER|SILV|GILT|GSEC|BOND|SGB|REIT|INVIT|"
-    r"NIFTY|SENSEX|MIDCAP|SMLCAP|SMALLCAP|NEXT50|NN50|NV20|MOM[0-9]+|ALPHA|"
-    r"LOWVOL|QUAL|BANK|PSUBNK|IT\b|AUTO|FMCG|PHARMA|HEALTH|INFRA|CONSUM|"
-    r"CPSE|B22|-RE$|PP$|[0-9]{2,4}(G|D|RG|DG)?$"
-    r")",
+    r"(?:BEES|ETF|IETF|SETF|LIQUID|LIQID|CASE|GOLD|SILVER|GILT|GSEC|SGB|REIT|INVIT|"
+    r"NIFTY|SENSEX|MIDCAP|SMALLCAP|MOM100|ALPHA|LOWVOL|BOND|NCD|-RE$|PP$|\d{2,}$)",
+    flags=re.IGNORECASE,
+)
+
+AMC_PREFIX_PATTERN = re.compile(
+    r"^(?:ICICI|HDFC|SBI|NIPPON|KOTAK|AXIS|UTI|DSP|MIRAE|MOTILAL|EDELWEISS|ADITYA|ABSL|"
+    r"TATA|QUANT|GROWW|ZERODHA|ANGEL|BANDHAN|BAJAJ|INVESCO|FRANKLIN|CANARA|LIC|BARODA|"
+    r"HSBC|SUNDARAM|JM|UNION|PGIM|WHITEOAK|SAMCO|HELIOS|360ONE)",
     flags=re.IGNORECASE,
 )
 
@@ -72,54 +65,74 @@ def normalize_scrip_col(df):
 
 def is_valid_operating_company(df):
     """Strictly filter out ETFs, mutual funds, liquid funds, bonds, SGBs, REITs, InvITs, and warrants."""
+    if df is None or df.empty:
+        return df
     mask = pd.Series(True, index=df.index)
 
-    # 1. ISIN filter: Indian operating companies ALWAYS start with INE (INF = Mutual Funds / ETFs / InvITs / REITs, IN0/IN9 = Govt/Partly paid)
+    # 1. ISIN filter: Indian operating company equities always start with INE
     if "ISIN" in df.columns:
         isin = df["ISIN"].astype(str).str.strip().str.upper()
-        has_isin = (isin != "") & (isin != "NAN") & (isin != "NONE")
+        has_isin = isin.str.len() >= 10
         mask &= (~has_isin) | isin.str.startswith("INE")
 
-    # 2. Instrument Type filter if present in UDiFF BhavCopy
-    if "FinInstrmTp" in df.columns:
-        inst_tp = df["FinInstrmTp"].astype(str).str.strip().str.upper()
-        has_tp = (inst_tp != "") & (inst_tp != "NAN") & (inst_tp != "NONE")
-        mask &= (~has_tp) | inst_tp.isin({"STK", "EQ"})
+    # 2. Instrument Type filter if present
+    if "Inst_Type" in df.columns:
+        inst = df["Inst_Type"].astype(str).str.strip().str.upper()
+        has_inst = (inst != "") & (inst != "NAN") & (inst != "NONE")
+        mask &= (~has_inst) | inst.isin({"STK", "EQ"})
 
-    # 3. BSE Group filter: keep standard equity trading groups
+    # 3. BSE Group filter
     if "Group" in df.columns:
         grp = df["Group"].astype(str).str.strip().str.upper()
         has_grp = (grp != "") & (grp != "NAN") & (grp != "NONE")
         mask &= (~has_grp) | grp.isin(VALID_EQUITY_GROUPS)
 
-    # 4. Company Name keyword filter (handles both spaced and concatenated names)
+    # 4. Company Name keyword filter
     if "Company_Name" in df.columns:
         cname = df["Company_Name"].astype(str).str.strip()
-        mask &= ~cname.str.contains(JUNK_NAME_PATTERN, na=False)
+        mask &= ~cname.str.contains(JUNK_NAME_PATTERN, regex=True, na=False)
 
-    # 5. Symbol pattern filter
+    # 5. Symbol pattern & AMC prefix filter
     if "Symbol" in df.columns:
         sym = df["Symbol"].astype(str).str.strip()
-        mask &= ~sym.str.contains(JUNK_SYMBOL_PATTERN, na=False)
+        mask &= ~sym.str.contains(JUNK_SYMBOL_PATTERN, regex=True, na=False)
+        mask &= ~sym.str.contains(AMC_PREFIX_PATTERN, regex=True, na=False)
 
     return df[mask].copy()
 
 
 def fetch_bhavcopy_for_date(dt):
-    """Download BSE UDiFF BhavCopy CSV for a specific date."""
+    """Download BSE UDiFF BhavCopy CSV for a specific date, skipping HTML error pages safely."""
     ymd = dt.strftime("%Y%m%d")
     url = f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
-    resp = requests.get(url, headers=HEADERS, timeout=20)
-    if resp.status_code != 200 or len(resp.content) < 500:
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=20)
+    except Exception:
         return None
-    raw = pd.read_csv(StringIO(resp.text))
-    if raw.empty:
+
+    if resp.status_code != 200 or len(resp.content) < 1000:
+        return None
+
+    # Guard against BSE returning an HTML error/not-found page with HTTP 200
+    head_text = resp.text[:500].lstrip()
+    if head_text.startswith("<") or "<!DOCTYPE" in head_text.upper() or "<HTML" in head_text.upper():
+        return None
+    if "FinInstrmId" not in head_text and "TckrSymb" not in head_text and "SCRIP" not in head_text.upper():
+        return None
+
+    try:
+        raw = pd.read_csv(StringIO(resp.text), on_bad_lines="skip")
+    except Exception:
+        return None
+
+    if raw is None or raw.empty:
         return None
 
     col_map = {
         "FinInstrmId": "Scrip_Code",
         "TckrSymb": "Symbol",
         "FinInstrmNm": "Company_Name",
+        "FinInstrmTp": "Inst_Type",
         "ISIN": "ISIN",
         "SctySrs": "Group",
         "OpnPric": "Open",
@@ -193,12 +206,12 @@ def fetch_latest_and_backfill():
     else:
         hist = existing_hist
 
-    for c in ["Open", "High", "Low", "Close", "Volume"]:
-        hist[c] = pd.to_numeric(hist[c], errors="coerce").fillna(0.0)
-
-    # Purge any previously saved junk scrip codes from history
+    # Purge any previously saved junk scrips from history
     valid_scrips = set(latest_df["Scrip_Code"].unique())
     hist = hist[hist["Scrip_Code"].isin(valid_scrips)].copy()
+
+    for c in ["Open", "High", "Low", "Close", "Volume"]:
+        hist[c] = pd.to_numeric(hist[c], errors="coerce").fillna(0.0)
 
     hist = hist.drop_duplicates(subset=["Date", "Scrip_Code"], keep="last")
     hist = hist.sort_values(["Scrip_Code", "Date"]).reset_index(drop=True)
@@ -225,9 +238,6 @@ def fetch_yf_meta(row):
                 continue
             qtype = str(info.get("quoteType", "")).upper()
             if qtype in {"ETF", "MUTUALFUND", "INDEX", "CURRENCY"}:
-                return scrip, -1.0, "JUNK_ETF"
-            long_name = str(info.get("longName", "") or info.get("shortName", ""))
-            if JUNK_NAME_PATTERN.search(long_name):
                 return scrip, -1.0, "JUNK_ETF"
             mcap = info.get("marketCap") or 0
             ind = info.get("industry") or info.get("sector") or "Unclassified"
@@ -275,9 +285,9 @@ def enrich_market_cap_and_industry(df):
     else:
         df = merged
 
-    # Drop any Yahoo-confirmed ETFs/Mutual Funds (-1.0 flag) AND any Unclassified 0-mcap non-equity instruments
-    df = df[df["Market_Cap_Cr"] >= 0.0].copy()
-    df["Market_Cap_Cr"] = df["Market_Cap_Cr"].fillna(0.0).round(2)
+    # Drop Yahoo-confirmed ETFs/funds (-1.0) and unverified zero-mcap rows
+    df = df[df["Market_Cap_Cr"] > 0.0].copy()
+    df["Market_Cap_Cr"] = df["Market_Cap_Cr"].round(2)
     df["Industry"] = df["Industry"].fillna("Unclassified")
     return df
 
@@ -389,9 +399,6 @@ def main():
     df["Turnover_Cr"] = (df["Turnover_Rs"] / 1e7).astype(float).round(2)
 
     df = enrich_market_cap_and_industry(df)
-
-    # Final safety sweep: drop rows that still lack both Market Cap and Industry (typically unlisted/ETF/bond remnants)
-    df = df[~((df["Market_Cap_Cr"] == 0.0) & (df["Industry"] == "Unclassified"))].copy()
 
     darvas_df = compute_darvas_metrics(hist_df[hist_df["Scrip_Code"].isin(df["Scrip_Code"])])
     df = df.merge(darvas_df, on="Scrip_Code", how="left")
