@@ -1,28 +1,39 @@
-name: Daily 52-Week High Archive
+name: Daily BSE 52W High Tracker
 
 on:
   schedule:
-    - cron: '0 13 * * 1-5' # 6:30 PM IST, Mon-Fri
-  workflow_dispatch:
+    # Runs at 13:00 UTC = 6:30 PM IST, Monday through Friday
+    - cron: '0 13 * * 1-5'
+  workflow_dispatch: # Allows manual trigger from the GitHub Actions tab
 
 permissions:
   contents: write
 
 jobs:
-  save-52w-high:
+  update-52w-high:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install requests pandas openpyxl tabulate
-      - run: python save_52w_high.py
-      - name: Commit daily archive
+
+      - name: Install dependencies
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "52W high data: $(date -u +'%Y-%m-%d')" || exit 0
-          git pull --rebase
+          pip install pandas requests
+
+      - name: Run 52W High script
+        run: |
+          python save_52w_high.py
+
+      - name: Commit and push updated CSVs
+        run: |
+          git config --local user.email "github-actions[bot]@://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add bse_52w_high_near.csv bse_52w_history.csv
+          git diff --staged --quiet || git commit -m "52W high data: $(TZ=Asia/Kolkata date +%Y-%m-%d)"
           git push
