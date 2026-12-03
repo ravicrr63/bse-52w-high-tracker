@@ -1,10 +1,16 @@
 import os
+import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
+from io import StringIO
 import numpy as np
 import pandas as pd
 import requests
+import yfinance as yf
 
 IST = timezone(timedelta(hours=5, minutes=30))
+TODAY_STR = datetime.now(IST).strftime("%Y-%m-%d")
+
 NEAR_CSV = "bse_52w_high_near.csv"
 HIST_CSV = "bse_52w_history.csv"
 MASTER_CSV = "bse_industry_master.csv"
@@ -12,185 +18,281 @@ MASTER_CSV = "bse_industry_master.csv"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "text/csv,application/octet-stream,*/*",
-    "Referer": "https://www.bseindia.com/markets/MarketInfo/BhavCopy.aspx",
+    "Referer": "https://www.bseindia.com/",
 }
+
+VALID_EQUITY_GROUPS = {"A", "B", "T", "X", "XT", "Z", "M", "MT", "MS"}
+
+# Catch concatenated & spaced ETF/MF/Index/Debt/Gold/Silver/Liquid/SGB/REIT names
+JUNK_NAME_PATTERN = re.compile(
+    r"("
+    r"ETF|EXCHANGE\s*TRADED|MUTUAL\s*FUND|INDEX\s*FUND|LIQUID|GILT|GOLD|SILVER|"
+    r"BEES|NIFTY|SENSEX|NEXT\s*50|MIDCAP|SMALLCAP|MOMENTUM|ALPHA|LOW\s*VOL|QUALITY|"
+    r"VALUE\s*20|NV20|CONSUMPTION|INFRA|PHARMA\s*ETF|IT\s*ETF|BANK\s*ETF|PSU\s*BANK|"
+    r"AUTO\s*ETF|FMCG\s*ETF|HEALTHCARE\s*ETF|COMMODITIES|MULTICAP|FLEXICAP|ELSS|"
+    r"BHARAT\s*22|CPSE|BOND|DEBENTURE|NCD|SGB|SOVEREIGN\s*GOLD|REIT|INVIT|"
+    r"WARRANT|RIGHTS|PARTLY\s*PAID|PREFERENCE|PREF\b|TRUST|TREASURY|G-SEC|SDL|T-BILL|"
+    r"AMC\b|ASSET\s*MANAGEMENT|FUND\b|FOF\b|PLAN\b|GROWTH\b|IDCW|DIVIDEND\s*OPTION|"
+    r"DIRECT\s*PLAN|REGULAR\s*PLAN|MATURITY|SERIES\s*[0-9IVX]+|TRANCHE"
+    r")",
+    flags=re.IGNORECASE,
+)
+
+# Catch BSE/NSE ETF & fund ticker patterns (e.g., NIFTYBEES, ICICIB22, SETFNIF50, LIQUIDCASE, GROWWLIQID, HDFCSML250, MOGSEC, SGBMAR31IV)
+JUNK_SYMBOL_PATTERN = re.compile(
+    r"("
+    r"BEES|ETF|IETF|SETF|NETF|KOTAK|ICICI|HDFC|SBI|AXIS|UTI|NIPPON|MOTILAL|MIRAE|"
+    r"EDELWEISS|DSP|ABSL|BIRLA|TATA|QUANT|GROWW|ZERODHA|ANGEL|BANDHAN|LICMF|BARODA|"
+    r"CANARA|FRANKLIN|HSBC|INVESCO|MAHINDRA|PGIM|PPFAS|SUNDARAM|UNION|WHITE|"
+    r"LIQUID|LIQID|CASE|GOLD|SILVER|SILV|GILT|GSEC|BOND|SGB|REIT|INVIT|"
+    r"NIFTY|SENSEX|MIDCAP|SMLCAP|SMALLCAP|NEXT50|NN50|NV20|MOM[0-9]+|ALPHA|"
+    r"LOWVOL|QUAL|BANK|PSUBNK|IT\b|AUTO|FMCG|PHARMA|HEALTH|INFRA|CONSUM|"
+    r"CPSE|B22|-RE$|PP$|[0-9]{2,4}(G|D|RG|DG)?$"
+    r")",
+    flags=re.IGNORECASE,
+)
 
 
 def normalize_scrip_col(df):
-    """Map any legacy BSE scrip code column name to 'Scrip_Code' cleanly."""
-    candidates = [
-        "Scrip_Code",
-        "FinInstrmId",
-        "SCRIP_CD",
-        "Scrip_cd",
-        "SC_CODE",
-        "ScripCode",
-        "Code",
-    ]
-    for col in df.columns:
-        if col.strip() in candidates:
-            df = df.rename(columns={col: "Scrip_Code"})
+    """Standardize any legacy BSE scrip code column to Scrip_Code."""
+    if df is None or df.empty:
+        return df
+    candidates = ["Scrip_Code", "FinInstrmId", "SCRIP_CD", "Scrip_cd", "SC_CODE", "ScripCode", "Code"]
+    for col in candidates:
+        if col in df.columns:
+            if col != "Scrip_Code":
+                df = df.rename(columns={col: "Scrip_Code"})
             break
     if "Scrip_Code" in df.columns:
         df["Scrip_Code"] = (
-            df["Scrip_Code"]
-            .astype(str)
-            .str.strip()
-            .str.replace(r"\.0$", "", regex=True)
+            df["Scrip_Code"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
         )
     return df
 
 
-def fetch_bhavcopy_for_date(dt_obj, session):
-    """Fetch BSE UDiFF BhavCopy CSV for a single date, returning (DataFrame, YYYY-MM-DD) or (None, None)."""
-    ymd = dt_obj.strftime("%Y%m%d")
-    url = f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
-    try:
-        resp = session.get(url, headers=HEADERS, timeout=20)
-        if resp.status_code == 200 and len(resp.content) > 1000 and b"FinInstrmId" in resp.content[:500]:
-            from io import BytesIO
-            raw = pd.read_csv(BytesIO(resp.content))
-            return raw, dt_obj.strftime("%Y-%m-%d")
-    except Exception:
-        pass
-    return None, None
+def is_valid_operating_company(df):
+    """Strictly filter out ETFs, mutual funds, liquid funds, bonds, SGBs, REITs, InvITs, and warrants."""
+    mask = pd.Series(True, index=df.index)
 
+    # 1. ISIN filter: Indian operating companies ALWAYS start with INE (INF = Mutual Funds / ETFs / InvITs / REITs, IN0/IN9 = Govt/Partly paid)
+    if "ISIN" in df.columns:
+        isin = df["ISIN"].astype(str).str.strip().str.upper()
+        has_isin = (isin != "") & (isin != "NAN") & (isin != "NONE")
+        mask &= (~has_isin) | isin.str.startswith("INE")
 
-def standardize_bhavcopy(raw_df, trade_date):
-    """Extract clean equity OHLCV rows from BSE UDiFF BhavCopy."""
-    df = raw_df.copy()
+    # 2. Instrument Type filter if present in UDiFF BhavCopy
     if "FinInstrmTp" in df.columns:
-        df = df[df["FinInstrmTp"].astype(str).str.strip().isin(["STK", "EQ"])].copy()
+        inst_tp = df["FinInstrmTp"].astype(str).str.strip().str.upper()
+        has_tp = (inst_tp != "") & (inst_tp != "NAN") & (inst_tp != "NONE")
+        mask &= (~has_tp) | inst_tp.isin({"STK", "EQ"})
+
+    # 3. BSE Group filter: keep standard equity trading groups
+    if "Group" in df.columns:
+        grp = df["Group"].astype(str).str.strip().str.upper()
+        has_grp = (grp != "") & (grp != "NAN") & (grp != "NONE")
+        mask &= (~has_grp) | grp.isin(VALID_EQUITY_GROUPS)
+
+    # 4. Company Name keyword filter (handles both spaced and concatenated names)
+    if "Company_Name" in df.columns:
+        cname = df["Company_Name"].astype(str).str.strip()
+        mask &= ~cname.str.contains(JUNK_NAME_PATTERN, na=False)
+
+    # 5. Symbol pattern filter
+    if "Symbol" in df.columns:
+        sym = df["Symbol"].astype(str).str.strip()
+        mask &= ~sym.str.contains(JUNK_SYMBOL_PATTERN, na=False)
+
+    return df[mask].copy()
+
+
+def fetch_bhavcopy_for_date(dt):
+    """Download BSE UDiFF BhavCopy CSV for a specific date."""
+    ymd = dt.strftime("%Y%m%d")
+    url = f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
+    resp = requests.get(url, headers=HEADERS, timeout=20)
+    if resp.status_code != 200 or len(resp.content) < 500:
+        return None
+    raw = pd.read_csv(StringIO(resp.text))
+    if raw.empty:
+        return None
 
     col_map = {
         "FinInstrmId": "Scrip_Code",
         "TckrSymb": "Symbol",
         "FinInstrmNm": "Company_Name",
+        "ISIN": "ISIN",
+        "SctySrs": "Group",
         "OpnPric": "Open",
-        "HghPric": "Day_High",
-        "LwPric": "Day_Low",
-        "ClsPric": "CMP",
+        "HghPric": "High",
+        "LwPric": "Low",
+        "ClsPric": "Close",
+        "LastPric": "Last",
         "PrvsClsgPric": "Prev_Close",
         "TtlTradgVol": "Volume",
         "TtlTrfVal": "Turnover_Rs",
     }
-    df = df.rename(columns={k: v for k, v in col_map.items() if k in df.columns})
+    df = raw.rename(columns={k: v for k, v in col_map.items() if k in raw.columns}).copy()
     df = normalize_scrip_col(df)
+    if "Scrip_Code" not in df.columns:
+        return None
 
-    for col in ["Open", "Day_High", "Day_Low", "CMP", "Prev_Close", "Volume", "Turnover_Rs"]:
-        if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+    for c in ["Open", "High", "Low", "Close", "Prev_Close", "Volume", "Turnover_Rs"]:
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
         else:
-            df[col] = 0.0
+            df[c] = 0.0
 
-    df = df[(df["Scrip_Code"] != "") & (df["CMP"] > 0)].copy()
-    df["Date"] = trade_date
+    df["Date"] = dt.strftime("%Y-%m-%d")
+    df = df[(df["Close"] > 0) & (df["Volume"] > 0)].copy()
+    df = is_valid_operating_company(df)
     return df
 
 
-def backfill_and_update_history(session, target_trading_days=30):
-    """Ensure bse_52w_history.csv has up to 30 recent trading days of BSE BhavCopy OHLCV."""
-    if os.path.exists(HIST_CSV) and os.path.getsize(HIST_CSV) > 0:
+def fetch_latest_and_backfill():
+    """Fetch latest BSE BhavCopy and auto-backfill last 30 trading days if history is short."""
+    existing_hist = pd.DataFrame()
+    if os.path.exists(HIST_CSV) and os.path.getsize(HIST_CSV) > 10:
         try:
-            hist = pd.read_csv(HIST_CSV, dtype=str)
-            hist = normalize_scrip_col(hist)
-            if "Scrip_Code" not in hist.columns or "Date" not in hist.columns:
-                hist = pd.DataFrame()
+            existing_hist = pd.read_csv(HIST_CSV, dtype={"Scrip_Code": str, "Date": str})
+            existing_hist = normalize_scrip_col(existing_hist)
+            if not {"Date", "Scrip_Code", "Close"}.issubset(existing_hist.columns):
+                existing_hist = pd.DataFrame()
         except Exception:
-            hist = pd.DataFrame()
-    else:
-        hist = pd.DataFrame()
+            existing_hist = pd.DataFrame()
 
-    if not hist.empty:
-        for c in ["Open", "High", "Low", "Close", "Volume"]:
-            if c in hist.columns:
-                hist[c] = pd.to_numeric(hist[c], errors="coerce").fillna(0.0)
-            else:
-                hist[c] = pd.to_numeric(hist.get("High", 0.0), errors="coerce").fillna(0.0)
-        hist = hist[["Date", "Scrip_Code", "Open", "High", "Low", "Close", "Volume"]].copy()
+    existing_dates = set(existing_hist["Date"].unique()) if not existing_hist.empty else set()
+    target_days = 30 if len(existing_dates) < 25 else 5
 
-    existing_dates = set(hist["Date"].unique()) if not hist.empty else set()
-    now_ist = datetime.now(IST)
-
-    # Always refresh today/latest trading day, plus backfill missing days if history < target_trading_days
-    need_backfill = len(existing_dates) < target_trading_days
-    max_lookback_calendar_days = 55 if need_backfill else 7
-
-    new_frames = []
+    fetched_frames = []
     latest_df = None
     latest_date = None
 
-    for offset in range(max_lookback_calendar_days):
-        dt_check = now_ist - timedelta(days=offset)
-        if dt_check.weekday() >= 5:
-            continue
-        date_str = dt_check.strftime("%Y-%m-%d")
-
-        # Skip dates already present unless it's the most recent 2 days (to catch latest settlement)
-        if date_str in existing_dates and offset > 1:
-            continue
-
-        raw, fetched_date = fetch_bhavcopy_for_date(dt_check, session)
-        if raw is not None:
-            std = standardize_bhavcopy(raw, fetched_date)
-            print(f"Fetched BSE BhavCopy for {fetched_date} ({len(std)} equities)")
-            if latest_df is None:
-                latest_df = std
-                latest_date = fetched_date
-
-            snap = std[["Date", "Scrip_Code", "Open", "Day_High", "Day_Low", "CMP", "Volume"]].copy()
-            snap.columns = ["Date", "Scrip_Code", "Open", "High", "Low", "Close", "Volume"]
-            new_frames.append(snap)
-
-            total_unique = len(existing_dates.union({f["Date"].iloc[0] for f in new_frames}))
-            if not need_backfill and latest_df is not None:
-                break
-            if total_unique >= target_trading_days:
-                break
+    cursor = datetime.now(IST)
+    checked = 0
+    while len(fetched_frames) < target_days and checked < 65:
+        if cursor.weekday() < 5:
+            d_str = cursor.strftime("%Y-%m-%d")
+            if latest_df is None or d_str not in existing_dates:
+                day_df = fetch_bhavcopy_for_date(cursor)
+                if day_df is not None and not day_df.empty:
+                    if latest_df is None:
+                        latest_df = day_df.copy()
+                        latest_date = d_str
+                        print(f"Fetched latest BSE BhavCopy for {d_str} ({len(day_df)} valid equities)")
+                    if d_str not in existing_dates:
+                        fetched_frames.append(day_df[["Date", "Scrip_Code", "Open", "High", "Low", "Close", "Volume"]])
+        cursor -= timedelta(days=1)
+        checked += 1
 
     if latest_df is None:
-        raise RuntimeError("Could not fetch recent BSE BhavCopy CSV files.")
+        raise RuntimeError("Could not fetch recent BSE BhavCopy files.")
 
-    all_parts = ([hist] if not hist.empty else []) + new_frames
-    combined = pd.concat(all_parts, ignore_index=True)
-    combined = combined.drop_duplicates(subset=["Date", "Scrip_Code"], keep="last")
-    combined = combined.sort_values(["Scrip_Code", "Date"]).reset_index(drop=True)
+    if fetched_frames:
+        new_hist = pd.concat(fetched_frames, ignore_index=True)
+        hist = pd.concat([existing_hist, new_hist], ignore_index=True) if not existing_hist.empty else new_hist
+    else:
+        hist = existing_hist
 
-    # Keep rolling 370 calendar days
-    cutoff = (now_ist - timedelta(days=370)).strftime("%Y-%m-%d")
-    combined = combined[combined["Date"] >= cutoff]
-    combined.to_csv(HIST_CSV, index=False)
-    print(f"Updated {HIST_CSV}: {combined['Date'].nunique()} trading days, {len(combined)} total rows")
-    return combined, latest_df, latest_date
+    for c in ["Open", "High", "Low", "Close", "Volume"]:
+        hist[c] = pd.to_numeric(hist[c], errors="coerce").fillna(0.0)
+
+    # Purge any previously saved junk scrip codes from history
+    valid_scrips = set(latest_df["Scrip_Code"].unique())
+    hist = hist[hist["Scrip_Code"].isin(valid_scrips)].copy()
+
+    hist = hist.drop_duplicates(subset=["Date", "Scrip_Code"], keep="last")
+    hist = hist.sort_values(["Scrip_Code", "Date"]).reset_index(drop=True)
+
+    cutoff = (datetime.now(IST) - timedelta(days=370)).strftime("%Y-%m-%d")
+    hist = hist[hist["Date"] >= cutoff].copy()
+    hist.to_csv(HIST_CSV, index=False)
+    return latest_df, latest_date, hist
 
 
-def load_industry_master():
-    """Load local BSE industry and shares master safely."""
-    if os.path.exists(MASTER_CSV) and os.path.getsize(MASTER_CSV) > 0:
+def fetch_yf_meta(row):
+    """Fetch Market_Cap_Cr and Industry for a single BSE equity via yfinance."""
+    scrip = str(row["Scrip_Code"]).strip()
+    sym = str(row.get("Symbol", "")).strip()
+    candidates = []
+    if sym and sym.upper() != "NAN":
+        candidates.append(f"{sym}.BO")
+    candidates.append(f"{scrip}.BO")
+
+    for ticker_str in candidates:
         try:
-            df = pd.read_csv(MASTER_CSV, dtype=str)
-            df = normalize_scrip_col(df)
-            if "Scrip_Code" in df.columns:
-                if "Industry" not in df.columns:
-                    df["Industry"] = "Unknown"
-                if "Total_Shares" not in df.columns:
-                    df["Total_Shares"] = "0"
-                return df[["Scrip_Code", "Industry", "Total_Shares"]].drop_duplicates("Scrip_Code")
+            info = yf.Ticker(ticker_str).info
+            if not isinstance(info, dict) or not info:
+                continue
+            qtype = str(info.get("quoteType", "")).upper()
+            if qtype in {"ETF", "MUTUALFUND", "INDEX", "CURRENCY"}:
+                return scrip, -1.0, "JUNK_ETF"
+            long_name = str(info.get("longName", "") or info.get("shortName", ""))
+            if JUNK_NAME_PATTERN.search(long_name):
+                return scrip, -1.0, "JUNK_ETF"
+            mcap = info.get("marketCap") or 0
+            ind = info.get("industry") or info.get("sector") or "Unclassified"
+            if mcap and float(mcap) > 0:
+                return scrip, round(float(mcap) / 1e7, 2), str(ind)
         except Exception:
-            pass
-    return pd.DataFrame(columns=["Scrip_Code", "Industry", "Total_Shares"])
+            continue
+    return scrip, 0.0, "Unclassified"
+
+
+def enrich_market_cap_and_industry(df):
+    """Populate Market_Cap_Cr and Industry using local cache + yfinance fallback."""
+    master = pd.DataFrame(columns=["Scrip_Code", "Market_Cap_Cr", "Industry"])
+    if os.path.exists(MASTER_CSV) and os.path.getsize(MASTER_CSV) > 10:
+        try:
+            master = pd.read_csv(MASTER_CSV, dtype={"Scrip_Code": str})
+            master = normalize_scrip_col(master)
+            for col in ["Market_Cap_Cr", "Industry"]:
+                if col not in master.columns:
+                    master[col] = 0.0 if col == "Market_Cap_Cr" else "Unclassified"
+            master["Market_Cap_Cr"] = pd.to_numeric(master["Market_Cap_Cr"], errors="coerce").fillna(0.0)
+            master["Industry"] = master["Industry"].fillna("Unclassified").astype(str)
+            master = master[["Scrip_Code", "Market_Cap_Cr", "Industry"]].drop_duplicates("Scrip_Code", keep="last")
+        except Exception:
+            master = pd.DataFrame(columns=["Scrip_Code", "Market_Cap_Cr", "Industry"])
+
+    merged = df.merge(master, on="Scrip_Code", how="left")
+    merged["Market_Cap_Cr"] = merged["Market_Cap_Cr"].fillna(0.0)
+    merged["Industry"] = merged["Industry"].fillna("Unclassified")
+
+    missing = merged[merged["Market_Cap_Cr"] == 0.0][["Scrip_Code", "Symbol"]].drop_duplicates("Scrip_Code")
+    if not missing.empty:
+        print(f"Fetching Market Cap & Industry for {len(missing)} uncached stocks...")
+        updates = []
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(fetch_yf_meta, r) for _, r in missing.iterrows()]
+            for fut in as_completed(futures):
+                updates.append(fut.result())
+
+        upd_df = pd.DataFrame(updates, columns=["Scrip_Code", "Market_Cap_Cr", "Industry"])
+        master = pd.concat([master, upd_df], ignore_index=True).drop_duplicates("Scrip_Code", keep="last")
+        master.to_csv(MASTER_CSV, index=False)
+
+        df = df.merge(master[["Scrip_Code", "Market_Cap_Cr", "Industry"]], on="Scrip_Code", how="left")
+    else:
+        df = merged
+
+    # Drop any Yahoo-confirmed ETFs/Mutual Funds (-1.0 flag) AND any Unclassified 0-mcap non-equity instruments
+    df = df[df["Market_Cap_Cr"] >= 0.0].copy()
+    df["Market_Cap_Cr"] = df["Market_Cap_Cr"].fillna(0.0).round(2)
+    df["Industry"] = df["Industry"].fillna("Unclassified")
+    return df
 
 
 def compute_darvas_metrics(hist_df):
-    """Compute rolling 52W High + RATNAVEER / URBANCO DarvaX pattern metrics per scrip."""
+    """Calculate RATNAVEER / URBANCO DarvaX pattern metrics per scrip."""
     results = []
     for scrip, grp in hist_df.groupby("Scrip_Code", sort=False):
-        grp = grp.sort_values("Date").reset_index(drop=True)
+        grp = grp[grp["Volume"] > 0].sort_values("Date").reset_index(drop=True)
         n = len(grp)
+        if n == 0:
+            continue
         latest = grp.iloc[-1]
         cmp_val = float(latest["Close"])
         today_vol = float(latest["Volume"])
-        high_52w = round(float(grp["High"].max()), 2)
 
         if n >= 2:
             prev = grp.iloc[-2]
@@ -220,26 +322,22 @@ def compute_darvas_metrics(hist_df):
                 else 0.0
             )
 
-            recent_3d = grp.iloc[max(0, n - 3) :]
-            base_10d = grp.iloc[max(0, n - 13) : max(1, n - 3)]
-            avg_3d_vol = float(recent_3d["Volume"].mean())
-            avg_10d_vol = float(base_10d["Volume"].mean()) if len(base_10d) > 0 else 0.0
-            vol_dryup = round(avg_3d_vol / avg_10d_vol, 2) if avg_10d_vol > 0 else 1.0
+            pre_3d = grp.iloc[max(0, n - 4) : n - 1]
+            base_10d = grp.iloc[max(0, n - 14) : max(1, n - 4)]
+            avg_pre3_vol = float(pre_3d["Volume"].mean()) if len(pre_3d) > 0 else 0.0
+            avg_base_vol = float(base_10d["Volume"].mean()) if len(base_10d) > 0 else 0.0
+
+            vol_dryup = round(avg_pre3_vol / avg_base_vol, 2) if avg_base_vol > 0 else 1.0
+            vol_surge = round(today_vol / avg_base_vol, 2) if avg_base_vol > 0 else 1.0
 
             tight_base = (runup_20d >= 20.0) and (0.0 < box_width <= 8.5)
-            dist_from_ceiling_pct = (
-                ((cmp_val - box_ceiling) / box_ceiling) * 100.0 if box_ceiling > 0 else 0.0
-            )
+            dist_pct = ((cmp_val - box_ceiling) / box_ceiling) * 100.0 if box_ceiling > 0 else 0.0
 
-            if tight_base and cmp_val > box_ceiling and today_vol >= (avg_10d_vol * 1.5):
+            if tight_base and cmp_val > box_ceiling and vol_surge >= 1.5:
                 stage = "STAGE_4_BREAKOUT"
-            elif (
-                runup_20d >= 20.0
-                and -1.5 <= dist_from_ceiling_pct <= 1.5
-                and today_vol <= (avg_10d_vol * 0.85)
-            ):
+            elif runup_20d >= 20.0 and -1.5 <= dist_pct <= 1.5 and vol_surge <= 0.85:
                 stage = "STAGE_3_RETEST"
-            elif tight_base and cmp_val <= box_ceiling and vol_dryup <= 0.75:
+            elif tight_base and cmp_val <= box_ceiling and vol_dryup <= 0.80:
                 stage = "STAGE_2_IN_BOX"
             else:
                 stage = "NONE"
@@ -249,49 +347,56 @@ def compute_darvas_metrics(hist_df):
             box_width = 0.0
             runup_20d = 0.0
             vol_dryup = 1.0
+            vol_surge = 1.0
             stage = "INSUFFICIENT_HISTORY"
 
         results.append(
             {
                 "Scrip_Code": scrip,
-                "52W_High": high_52w,
                 "Runup_20D_%": runup_20d,
                 "Box_Width_10D_%": box_width,
                 "Box_Ceiling": box_ceiling,
                 "Box_Floor": box_floor,
                 "Vol_DryUp_Ratio": vol_dryup,
+                "Vol_Surge_Ratio": vol_surge,
                 "Inside_Bar": inside_bar,
                 "Pattern_Stage": stage,
             }
         )
-
     return pd.DataFrame(results)
 
 
 def main():
-    session = requests.Session()
-    hist_df, latest_df, trade_date = backfill_and_update_history(session, target_trading_days=30)
+    latest_df, trade_date, hist_df = fetch_latest_and_backfill()
 
-    metrics_df = compute_darvas_metrics(hist_df)
-    df = latest_df.merge(metrics_df, on="Scrip_Code", how="inner")
+    high_52w = (
+        hist_df.groupby("Scrip_Code", as_index=False)["High"]
+        .max()
+        .rename(columns={"High": "52W_High"})
+    )
 
-    prev_close = df["Prev_Close"].replace(0, np.nan)
-    df["1D_%"] = (((df["CMP"] - prev_close) / prev_close) * 100.0).fillna(0.0).astype(float).round(2)
+    df = latest_df.rename(columns={"Close": "CMP"}).merge(high_52w, on="Scrip_Code", how="left")
+    df["52W_High"] = df[["52W_High", "High"]].max(axis=1)
 
-    high_52w = df["52W_High"].replace(0, np.nan)
-    df["%_Below_52WH"] = (((high_52w - df["CMP"]) / high_52w) * 100.0).fillna(0.0).astype(float).round(2)
+    prev_safe = df["Prev_Close"].replace(0.0, np.nan)
+    high_safe = df["52W_High"].replace(0.0, np.nan)
 
-    # Filter stocks within 5% of their 52-week high
+    df["1D_%"] = (((df["CMP"] - df["Prev_Close"]) / prev_safe) * 100.0).fillna(0.0).astype(float).round(2)
+    df["%_Below_52WH"] = (((df["52W_High"] - df["CMP"]) / high_safe) * 100.0).fillna(0.0).astype(float).round(2)
+
     df = df[df["%_Below_52WH"] <= 5.0].copy()
-    df["52WH_Status"] = np.where(df["%_Below_52WH"] <= 0.1, "YES", "NEAR")
+    df["52WH_Status"] = np.where(df["%_Below_52WH"] <= 0.10, "YES", "NEAR")
     df["Turnover_Cr"] = (df["Turnover_Rs"] / 1e7).astype(float).round(2)
 
-    master = load_industry_master()
-    df = df.merge(master, on="Scrip_Code", how="left")
-    df["Industry"] = df["Industry"].fillna("Unknown")
-    df["Total_Shares"] = pd.to_numeric(df["Total_Shares"], errors="coerce").fillna(0.0)
-    df["Market_Cap_Cr"] = ((df["CMP"] * df["Total_Shares"]) / 1e7).astype(float).round(2)
+    df = enrich_market_cap_and_industry(df)
 
+    # Final safety sweep: drop rows that still lack both Market Cap and Industry (typically unlisted/ETF/bond remnants)
+    df = df[~((df["Market_Cap_Cr"] == 0.0) & (df["Industry"] == "Unclassified"))].copy()
+
+    darvas_df = compute_darvas_metrics(hist_df[hist_df["Scrip_Code"].isin(df["Scrip_Code"])])
+    df = df.merge(darvas_df, on="Scrip_Code", how="left")
+
+    df["Date"] = trade_date
     stage_order = {
         "STAGE_4_BREAKOUT": 1,
         "STAGE_3_RETEST": 2,
@@ -321,12 +426,16 @@ def main():
         "Box_Ceiling",
         "Box_Floor",
         "Vol_DryUp_Ratio",
+        "Vol_Surge_Ratio",
         "Inside_Bar",
         "Pattern_Stage",
     ]
-    df = df[[c for c in output_cols if c in df.columns]]
-    df.to_csv(NEAR_CSV, index=False)
-    print(f"Saved {len(df)} rows to {NEAR_CSV} for {trade_date}")
+    for col in output_cols:
+        if col not in df.columns:
+            df[col] = ""
+
+    df[output_cols].to_csv(NEAR_CSV, index=False)
+    print(f"Saved {len(df)} clean operating equities to {NEAR_CSV} for {trade_date}")
 
 
 if __name__ == "__main__":
