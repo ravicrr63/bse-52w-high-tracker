@@ -1,11 +1,19 @@
 import io
 import os
+import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 import pandas as pd
 import requests
-import yfinance as yf
+
+try:
+    import yfinance as yf
+except ModuleNotFoundError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "yfinance"])
+    import yfinance as yf
+
 
 BASE_WEB = "https://bseindia.com"
 BASE_API = "https://bseindia.com"
