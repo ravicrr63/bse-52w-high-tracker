@@ -249,11 +249,11 @@ def main():
     merged["PrevClose"] = pd.to_numeric(merged["PrvsClsgPric"], errors="coerce")
     merged["Day_High"] = pd.to_numeric(merged["HghPric"], errors="coerce")
     merged["Volume"] = pd.to_numeric(merged["TtlTradgVol"], errors="coerce").fillna(0)
-    merged["Turnover_Cr"] = (pd.to_numeric(merged["TtlTrfVal"], errors="coerce").fillna(0) / 1e7).round(2)
+        merged["Turnover_Cr"] = (pd.to_numeric(merged["TtlTrfVal"], errors="coerce").fillna(0) / 1e7).round(2)
     merged["Trades"] = pd.to_numeric(merged["TtlNbOfTxsExctd"], errors="coerce").fillna(0).astype(int)
 
     merged = merged[(merged["CMP"] > 0) & (merged["52W_High"] > 0)].copy()
-        merged["52W_High"] = merged[["52W_High", "Day_High"]].max(axis=1)
+    merged["52W_High"] = merged[["52W_High", "Day_High"]].max(axis=1)
 
     merged["%_Below_52WH"] = (((merged["52W_High"] - merged["CMP"]) / merged["52W_High"]) * 100).round(2)
     merged["1D_%"] = (((merged["CMP"] - merged["PrevClose"]) / merged["PrevClose"]) * 100).round(2)
@@ -268,7 +268,6 @@ def main():
 
     near_52w = merged[merged["%_Below_52WH"] <= 5.0].copy()
 
-    # Compute Market Cap (in Rs Crores) = (CMP * Total Shares) / 1e7
     pairs = list(zip(near_52w["Code"].astype(str), near_52w["TckrSymb"].astype(str)))
     shares_map = fetch_shares_for_codes(pairs)
     near_52w["Shares"] = near_52w["Code"].map(shares_map).fillna(0)
@@ -304,4 +303,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
