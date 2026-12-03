@@ -14,8 +14,8 @@ except ModuleNotFoundError:
     subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "yfinance"])
     import yfinance as yf
 
-BASE_WEB = "https://bseindia.com"
-BASE_API = "https://bseindia.com"
+BASE_WEB = "https://www.bseindia.com"
+BASE_API = "https://api.bseindia.com"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -41,7 +41,6 @@ def get_session():
 
 
 def fetch_or_load_industry_master(session):
-    """Fetches BSE Equity Master with Industry column and caches it locally."""
     if os.path.exists(MASTER_FILE):
         age_days = (time.time() - os.path.getmtime(MASTER_FILE)) / 86400
         if age_days < 30:
@@ -81,7 +80,6 @@ def fetch_or_load_industry_master(session):
 
 
 def download_udiff_bhavcopy(session, target_date):
-    """Downloads BSE UDiFF Bhavcopy for a given date."""
     ymd = target_date.strftime("%Y%m%d")
     d_str = target_date.strftime("%Y-%m-%d")
     bhav_url = BASE_WEB + f"/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
@@ -96,7 +94,6 @@ def download_udiff_bhavcopy(session, target_date):
 
 
 def update_52w_history(session, latest_dt):
-    """Maintains a rolling 365-day daily high history file (Code, Date, High)."""
     cutoff_str = (latest_dt - timedelta(days=365)).strftime("%Y-%m-%d")
 
     if os.path.exists(HISTORY_FILE):
@@ -149,7 +146,6 @@ def update_52w_history(session, latest_dt):
 
 
 def fetch_shares_for_codes(code_symbol_pairs):
-    """Fetches & caches total shares via Yahoo Finance (.BO) to compute daily Market Cap in Rs Crores."""
     cache = {}
     if os.path.exists(MCAP_CACHE_FILE):
         try:
@@ -249,7 +245,7 @@ def main():
     merged["PrevClose"] = pd.to_numeric(merged["PrvsClsgPric"], errors="coerce")
     merged["Day_High"] = pd.to_numeric(merged["HghPric"], errors="coerce")
     merged["Volume"] = pd.to_numeric(merged["TtlTradgVol"], errors="coerce").fillna(0)
-        merged["Turnover_Cr"] = (pd.to_numeric(merged["TtlTrfVal"], errors="coerce").fillna(0) / 1e7).round(2)
+    merged["Turnover_Cr"] = (pd.to_numeric(merged["TtlTrfVal"], errors="coerce").fillna(0) / 1e7).round(2)
     merged["Trades"] = pd.to_numeric(merged["TtlNbOfTxsExctd"], errors="coerce").fillna(0).astype(int)
 
     merged = merged[(merged["CMP"] > 0) & (merged["52W_High"] > 0)].copy()
