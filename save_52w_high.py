@@ -376,7 +376,7 @@ def df_to_markdown_table(df_sub, cols):
         sub[c] = sub[c].astype(str).str.replace("|", "/", regex=False)
     header = "| " + " | ".join(cols) + " |"
     sep = "| " + " | ".join(["---"] * len(cols)) + " |"
-    rows = ["| " + " | ".join(row) + " |" for row in sub.values.tolist()]
+    rows = ["| " + " | ".join(str(v) for v in row) + " |" for row in sub.values.tolist()]
     return "\n".join([header, sep] + rows) + "\n"
 
 
