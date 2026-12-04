@@ -5090,7 +5090,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 501301,32403.76,Asset Management
 500800,110847.83,Packaged Foods
 507944,615.99,Specialty Industrial Machinery
-500458,0.0,Unclassified
 511092,17.4,Capital Markets
 511144,2397.28,Specialty Industrial Machinery
 513513,4.76,Steel
@@ -5099,7 +5098,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 524824,125.76,Drug Manufacturers - Specialty & Generic
 532798,3836.5,Entertainment
 530281,9.11,Packaging & Containers
-512377,0.0,Unclassified
 532395,8117.46,Engineering & Construction
 532978,284683.53,Financial Conglomerates
 532892,74769.18,Capital Markets
@@ -5111,7 +5109,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 540190,21.59,Agricultural Inputs
 540716,84398.41,Insurance - Diversified
 533229,4887.74,Household & Personal Products
-539151,0.0,Unclassified
 540719,183631.83,Insurance - Life
 541729,111990.64,Asset Management
 541153,25375.69,Banks - Regional
@@ -5129,8 +5126,11 @@ Scrip_Code,Market_Cap_Cr,Industry
 544658,141170.11,Asset Management
 544603,149591.03,Capital Markets
 544829,104153.18,Asset Management
-545000,0.0,Unclassified
-545011,0.0,Unclassified
-544969,0.0,Unclassified
 545008,0.0,Unclassified
+545000,0.0,Unclassified
+544969,0.0,Unclassified
+512377,0.0,Unclassified
+539151,0.0,Unclassified
+545011,0.0,Unclassified
+500458,0.0,Unclassified
 545033,0.0,Unclassified
