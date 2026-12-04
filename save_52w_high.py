@@ -12,6 +12,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 TODAY_STR = datetime.now(IST).strftime("%Y-%m-%d")
 
 NEAR_CSV = "bse_52w_high_near.csv"
+NEAR_MD = "bse_52w_high_near.md"
 HIST_CSV = "bse_52w_history.csv"
 MASTER_CSV = "bse_industry_master.csv"
 
@@ -23,7 +24,6 @@ HEADERS = {
 
 VALID_EQUITY_GROUPS = {"A", "B", "T", "X", "XT", "Z", "M", "MT", "MS"}
 
-# Non-capturing groups (?:...) eliminate pandas str.contains UserWarning
 JUNK_NAME_PATTERN = re.compile(
     r"(?:ETF|EXCHANGE TRADED|MUTUAL FUND|INDEX FUND|LIQUID|LIQID|GILT|GSEC|G-SEC|"
     r"GOLD|SILVER|BEES|IETF|SETF|NIFTY|SENSEX|NEXT 50|MIDCAP|SMALLCAP|MOMENTUM|"
@@ -33,15 +33,12 @@ JUNK_NAME_PATTERN = re.compile(
 )
 
 JUNK_SYMBOL_PATTERN = re.compile(
-    r"(?:BEES|ETF|IETF|SETF|LIQUID|LIQID|CASE|GOLD|SILVER|GILT|GSEC|SGB|REIT|INVIT|"
-    r"NIFTY|SENSEX|MIDCAP|SMALLCAP|MOM100|ALPHA|LOWVOL|BOND|NCD|-RE$|PP$|\d{2,}$)",
+    r"(?:BEES|ETF|IETF|SETF|LIQUID|LIQID|CASE|GOLD|SILVER|SGB|REIT|INVIT|GSEC|-RE$|PP$)",
     flags=re.IGNORECASE,
 )
 
 AMC_PREFIX_PATTERN = re.compile(
-    r"^(?:ICICI|HDFC|SBI|NIPPON|KOTAK|AXIS|UTI|DSP|MIRAE|MOTILAL|EDELWEISS|ADITYA|ABSL|"
-    r"TATA|QUANT|GROWW|ZERODHA|ANGEL|BANDHAN|BAJAJ|INVESCO|FRANKLIN|CANARA|LIC|BARODA|"
-    r"HSBC|SUNDARAM|JM|UNION|PGIM|WHITEOAK|SAMCO|HELIOS|360ONE)",
+    r"^(?:NIFTY|SENSEX|ICICI|HDFC|SBI|KOTAK|AXIS|UTI|NIPPON|MIRAE|MO|MOTILAL|DSP|ABSL|ADITYA|GROWW|ZERODHA|ANGEL|TATA|EDELWEISS|QUANT|BANDHAN|HSBC|INVESCO|FRANKLIN|CANARA|LIC|BARODA|UNION|MAHINDRA|SHRIRAM|360ONE|BAJAJ|HELIOS|SAMCO|TRUST|WHITEOAK|NJ|PGIM|SUNDARAM|JM|ITI).*(?:ETF|BEES|LIQ|GILT|SEC|50|100|150|200|250|500|B22|IT|BANK|PHARMA|AUTO|FMCG|INFRA|METAL|ENERGY|PSU|CPSE|MOM|ALPHA|VAL|QUAL|LOWVOL)",
     flags=re.IGNORECASE,
 )
 
@@ -64,24 +61,22 @@ def normalize_scrip_col(df):
 
 
 def is_valid_operating_company(df):
-    """Strictly filter out ETFs, mutual funds, liquid funds, bonds, SGBs, REITs, InvITs, and warrants."""
-    if df is None or df.empty:
-        return df
+    """Filter out ETFs, mutual funds, liquid funds, bonds, SGBs, REITs, InvITs, and warrants."""
     mask = pd.Series(True, index=df.index)
 
-    # 1. ISIN filter: Indian operating company equities always start with INE
+    # 1. Strict ISIN prefix filter: Indian operating companies start with INE
     if "ISIN" in df.columns:
         isin = df["ISIN"].astype(str).str.strip().str.upper()
         has_isin = isin.str.len() >= 10
         mask &= (~has_isin) | isin.str.startswith("INE")
 
-    # 2. Instrument Type filter if present
-    if "Inst_Type" in df.columns:
-        inst = df["Inst_Type"].astype(str).str.strip().str.upper()
-        has_inst = (inst != "") & (inst != "NAN") & (inst != "NONE")
-        mask &= (~has_inst) | inst.isin({"STK", "EQ"})
+    # 2. Instrument Type filter if present in UDiFF BhavCopy
+    if "FinInstrmTp" in df.columns:
+        inst_tp = df["FinInstrmTp"].astype(str).str.strip().str.upper()
+        has_tp = (inst_tp != "") & (inst_tp != "NAN")
+        mask &= (~has_tp) | inst_tp.isin({"STK", "EQ"})
 
-    # 3. BSE Group filter
+    # 3. BSE Group filter: keep standard equity trading groups
     if "Group" in df.columns:
         grp = df["Group"].astype(str).str.strip().str.upper()
         has_grp = (grp != "") & (grp != "NAN") & (grp != "NONE")
@@ -90,50 +85,47 @@ def is_valid_operating_company(df):
     # 4. Company Name keyword filter
     if "Company_Name" in df.columns:
         cname = df["Company_Name"].astype(str).str.strip()
-        mask &= ~cname.str.contains(JUNK_NAME_PATTERN, regex=True, na=False)
+        mask &= ~cname.str.contains(JUNK_NAME_PATTERN, na=False)
 
     # 5. Symbol pattern & AMC prefix filter
     if "Symbol" in df.columns:
         sym = df["Symbol"].astype(str).str.strip()
-        mask &= ~sym.str.contains(JUNK_SYMBOL_PATTERN, regex=True, na=False)
-        mask &= ~sym.str.contains(AMC_PREFIX_PATTERN, regex=True, na=False)
+        mask &= ~sym.str.contains(JUNK_SYMBOL_PATTERN, na=False)
+        mask &= ~sym.str.contains(AMC_PREFIX_PATTERN, na=False)
 
     return df[mask].copy()
 
 
 def fetch_bhavcopy_for_date(dt):
-    """Download BSE UDiFF BhavCopy CSV for a specific date, skipping HTML error pages safely."""
+    """Download BSE UDiFF BhavCopy CSV for a specific date with holiday HTML guard."""
     ymd = dt.strftime("%Y%m%d")
     url = f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
     try:
         resp = requests.get(url, headers=HEADERS, timeout=20)
     except Exception:
         return None
-
-    if resp.status_code != 200 or len(resp.content) < 1000:
+    if resp.status_code != 200 or len(resp.content) < 500:
         return None
 
-    # Guard against BSE returning an HTML error/not-found page with HTTP 200
-    head_text = resp.text[:500].lstrip()
-    if head_text.startswith("<") or "<!DOCTYPE" in head_text.upper() or "<HTML" in head_text.upper():
+    head_snippet = resp.text[:500].lstrip()
+    if head_snippet.startswith("<") or "<!DOCTYPE" in head_snippet.upper():
         return None
-    if "FinInstrmId" not in head_text and "TckrSymb" not in head_text and "SCRIP" not in head_text.upper():
+    if "FinInstrmId" not in head_snippet and "TckrSymb" not in head_snippet:
         return None
 
     try:
         raw = pd.read_csv(StringIO(resp.text), on_bad_lines="skip")
     except Exception:
         return None
-
-    if raw is None or raw.empty:
+    if raw.empty:
         return None
 
     col_map = {
         "FinInstrmId": "Scrip_Code",
         "TckrSymb": "Symbol",
         "FinInstrmNm": "Company_Name",
-        "FinInstrmTp": "Inst_Type",
         "ISIN": "ISIN",
+        "FinInstrmTp": "FinInstrmTp",
         "SctySrs": "Group",
         "OpnPric": "Open",
         "HghPric": "High",
@@ -182,7 +174,7 @@ def fetch_latest_and_backfill():
 
     cursor = datetime.now(IST)
     checked = 0
-    while len(fetched_frames) < target_days and checked < 65:
+    while len(fetched_frames) < target_days and checked < 75:
         if cursor.weekday() < 5:
             d_str = cursor.strftime("%Y-%m-%d")
             if latest_df is None or d_str not in existing_dates:
@@ -206,7 +198,6 @@ def fetch_latest_and_backfill():
     else:
         hist = existing_hist
 
-    # Purge any previously saved junk scrips from history
     valid_scrips = set(latest_df["Scrip_Code"].unique())
     hist = hist[hist["Scrip_Code"].isin(valid_scrips)].copy()
 
@@ -285,7 +276,7 @@ def enrich_market_cap_and_industry(df):
     else:
         df = merged
 
-    # Drop Yahoo-confirmed ETFs/funds (-1.0) and unverified zero-mcap rows
+    # Drop Yahoo-confirmed ETFs/Mutual Funds (-1.0) and unverified zero-mcap rows
     df = df[df["Market_Cap_Cr"] > 0.0].copy()
     df["Market_Cap_Cr"] = df["Market_Cap_Cr"].round(2)
     df["Industry"] = df["Industry"].fillna("Unclassified")
@@ -293,7 +284,7 @@ def enrich_market_cap_and_industry(df):
 
 
 def compute_darvas_metrics(hist_df):
-    """Calculate RATNAVEER / URBANCO DarvaX pattern metrics per scrip."""
+    """Calculate RATNAVEER / URBANCO DarvaX pattern metrics per scrip using median volume baseline."""
     results = []
     for scrip, grp in hist_df.groupby("Scrip_Code", sort=False):
         grp = grp[grp["Volume"] > 0].sort_values("Date").reset_index(drop=True)
@@ -334,11 +325,11 @@ def compute_darvas_metrics(hist_df):
 
             pre_3d = grp.iloc[max(0, n - 4) : n - 1]
             base_10d = grp.iloc[max(0, n - 14) : max(1, n - 4)]
-            avg_pre3_vol = float(pre_3d["Volume"].mean()) if len(pre_3d) > 0 else 0.0
-            avg_base_vol = float(base_10d["Volume"].mean()) if len(base_10d) > 0 else 0.0
+            med_pre3_vol = float(pre_3d["Volume"].median()) if len(pre_3d) > 0 else 0.0
+            med_base_vol = float(base_10d["Volume"].median()) if len(base_10d) > 0 else 0.0
 
-            vol_dryup = round(avg_pre3_vol / avg_base_vol, 2) if avg_base_vol > 0 else 1.0
-            vol_surge = round(today_vol / avg_base_vol, 2) if avg_base_vol > 0 else 1.0
+            vol_dryup = round(med_pre3_vol / med_base_vol, 2) if med_base_vol > 0 else 1.0
+            vol_surge = round(today_vol / med_base_vol, 2) if med_base_vol > 0 else 1.0
 
             tight_base = (runup_20d >= 20.0) and (0.0 < box_width <= 8.5)
             dist_pct = ((cmp_val - box_ceiling) / box_ceiling) * 100.0 if box_ceiling > 0 else 0.0
@@ -374,6 +365,45 @@ def compute_darvas_metrics(hist_df):
             }
         )
     return pd.DataFrame(results)
+
+
+def df_to_markdown_table(df_sub, cols):
+    """Render a DataFrame slice cleanly as a GitHub-flavored Markdown table."""
+    if df_sub.empty:
+        return "_No stocks matching criteria today._\n"
+    sub = df_sub[cols].copy()
+    for c in sub.columns:
+        sub[c] = sub[c].astype(str).str.replace("|", "/", regex=False)
+    header = "| " + " | ".join(cols) + " |"
+    sep = "| " + " | ".join(["---"] * len(cols)) + " |"
+    rows = ["| " + " | ".join(row) + " |" for row in sub.values.tolist()]
+    return "\n".join([header, sep] + rows) + "\n"
+
+
+def write_markdown_report(df, trade_date, output_cols):
+    """Write bse_52w_high_near.md so NotebookLM indexes the full daily table automatically."""
+    liquid_darvas = df[
+        (df["Pattern_Stage"].isin(["STAGE_4_BREAKOUT", "STAGE_3_RETEST", "STAGE_2_IN_BOX"]))
+        & (df["Turnover_Cr"] >= 0.50)
+    ].copy()
+
+    lines = [
+        f"# BSE 52-Week High & DarvaX Tracker ({trade_date})",
+        "",
+        f"- **Trade Date:** {trade_date}",
+        f"- **Total Near-52W-High Operating Equities (<=5% from 52WH):** {len(df)}",
+        f"- **Liquid DarvaX Pattern Setups (Turnover >= Rs 0.50 Cr):** {len(liquid_darvas)}",
+        "",
+        "## 1. Top Liquid DarvaX Pattern Setups (Turnover >= Rs 0.50 Cr)",
+        "",
+        df_to_markdown_table(liquid_darvas, output_cols),
+        "## 2. All Near-52W-High Clean Operating Equities",
+        "",
+        df_to_markdown_table(df, output_cols),
+    ]
+    with open(NEAR_MD, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    print(f"Saved Markdown report to {NEAR_MD}")
 
 
 def main():
@@ -443,6 +473,8 @@ def main():
 
     df[output_cols].to_csv(NEAR_CSV, index=False)
     print(f"Saved {len(df)} clean operating equities to {NEAR_CSV} for {trade_date}")
+
+    write_markdown_report(df, trade_date, output_cols)
 
 
 if __name__ == "__main__":
