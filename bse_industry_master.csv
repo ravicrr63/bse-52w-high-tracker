@@ -4933,7 +4933,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 504346,10741.64,Electronics & Computer Distribution
 502893,11.44,Capital Markets
 502933,26.06,Textile Manufacturing
-500458,0.0,Unclassified
 503863,6.37,Conglomerates
 504356,4.91,Capital Markets
 502271,8.08,Building Materials
@@ -4977,7 +4976,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 512481,5.59,Credit Services
 512604,8.99,Paper & Paper Products
 513149,57.53,Specialty Industrial Machinery
-512377,0.0,Unclassified
 514036,101.41,Textile Manufacturing
 513403,40.95,Steel
 514140,9.69,Textile Manufacturing
@@ -4998,7 +4996,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 521080,8.21,Shell Companies
 522267,19.53,Textile Manufacturing
 523007,55.75,Real Estate - Development
-521082,0.0,Unclassified
 523062,22.12,Credit Services
 523113,5.06,Capital Markets
 523151,17.12,Real Estate Services
@@ -5098,7 +5095,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 533499,5.34,Software - Application
 533451,39.45,Utilities - Renewable
 534422,15.59,Medical Care Facilities
-533093,0.0,Unclassified
 534708,10.16,Food Distribution
 535620,90.41,Textile Manufacturing
 536846,32.55,Textile Manufacturing
@@ -5126,7 +5122,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 539409,18.49,Paper & Paper Products
 539455,60.78,Textile Manufacturing
 539521,14.5,Capital Markets
-539151,0.0,Unclassified
 539545,58.41,Capital Markets
 539985,13.69,Textile Manufacturing
 540063,29.91,Information Technology Services
@@ -5216,6 +5211,11 @@ Scrip_Code,Market_Cap_Cr,Industry
 544978,106.62,Building Materials
 545015,149.31,Tools & Accessories
 590056,127.88,Textile Manufacturing
-544969,0.0,Unclassified
-545008,0.0,Unclassified
+512377,0.0,Unclassified
+533093,0.0,Unclassified
+521082,0.0,Unclassified
+539151,0.0,Unclassified
 545011,0.0,Unclassified
+545008,0.0,Unclassified
+500458,0.0,Unclassified
+544969,0.0,Unclassified
