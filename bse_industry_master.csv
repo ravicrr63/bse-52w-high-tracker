@@ -5111,7 +5111,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 517044,6.82,Computer Hardware
 519014,4.66,Textile Manufacturing
 517411,12.7,Communication Equipment
-512377,0.0,Unclassified
 519031,752.49,Packaged Foods
 519238,62.77,Farm Products
 519285,5.74,Farm Products
@@ -5147,7 +5146,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 538319,5.61,Capital Markets
 537573,5.74,Packaging & Containers
 538731,4.41,Leisure
-533093,0.0,Unclassified
 539767,152.24,Electrical Equipment & Parts
 540082,320.83,Steel
 540115,48665.14,Information Technology Services
@@ -5155,7 +5153,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 540467,64.22,Textile Manufacturing
 540649,1951.1,Confectioners
 540651,54.07,Electrical Equipment & Parts
-539151,0.0,Unclassified
 540652,545.67,Metal Fabrication
 540729,11.66,Diagnostics & Research
 541337,19.26,"Furnishings, Fixtures & Appliances"
@@ -5218,5 +5215,8 @@ Scrip_Code,Market_Cap_Cr,Industry
 544939,113.01,Textile Manufacturing
 544994,5693.22,Specialty Industrial Machinery
 544835,44.01,Apparel Manufacturing
+533093,0.0,Unclassified
 545011,0.0,Unclassified
+539151,0.0,Unclassified
+512377,0.0,Unclassified
 545038,0.0,Unclassified
