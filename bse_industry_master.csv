@@ -750,7 +750,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 512477,0.0,Unclassified
 512479,0.0,Unclassified
 512485,0.0,Unclassified
-512489,0.0,Unclassified
 512493,0.0,Unclassified
 512499,0.0,Unclassified
 512505,0.0,Unclassified
@@ -5125,7 +5124,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 508875,197.25,Metal Fabrication
 511401,5.4,Electronics & Computer Distribution
 509026,112.59,Asset Management
-500458,0.0,Unclassified
 511734,24.4,Industrial Distribution
 513579,4.01,Coking Coal
 513343,130.18,Telecom Services
@@ -5133,7 +5131,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 514442,51.55,Building Products & Equipment
 514322,48.29,Apparel Manufacturing
 515037,164.32,Building Products & Equipment
-512377,0.0,Unclassified
 517077,18.29,Electronics & Computer Distribution
 522036,24.03,Specialty Industrial Machinery
 522207,31.38,Auto Parts
@@ -5174,14 +5171,12 @@ Scrip_Code,Market_Cap_Cr,Industry
 538273,14.8,Software - Application
 539174,22.47,Credit Services
 539198,66.5,Credit Services
-533093,0.0,Unclassified
 540066,14.43,Specialty Chemicals
 539991,78.56,Utilities - Regulated Gas
 541945,22.12,Security & Protection Services
 542146,10.39,Real Estate Services
 542145,32.12,Household & Personal Products
 542013,194.68,Auto Parts
-539151,0.0,Unclassified
 542668,37.87,Electrical Equipment & Parts
 542351,573.04,Textile Manufacturing
 542771,18.76,Household & Personal Products
@@ -5216,8 +5211,13 @@ Scrip_Code,Market_Cap_Cr,Industry
 544807,122.08,Packaged Foods
 545012,609.27,Drug Manufacturers - Specialty & Generic
 590068,59.9,Industrial Distribution
+512489,92.08,Capital Markets
+512377,0.0,Unclassified
+533093,0.0,Unclassified
 545011,0.0,Unclassified
-544969,0.0,Unclassified
-545038,0.0,Unclassified
 545033,0.0,Unclassified
+544969,0.0,Unclassified
+539151,0.0,Unclassified
+500458,0.0,Unclassified
 545045,0.0,Unclassified
+545038,0.0,Unclassified
