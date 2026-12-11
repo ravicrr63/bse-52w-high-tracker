@@ -1,7 +1,7 @@
 # BSE 52-Week High & DarvaX Tracker (2026-12-10)
 
 - **Trade Date:** 2026-12-10
-- **Total Near-52W-High Operating Equities (<=5% from 52WH):** 572
+- **Total Near-52W-High Operating Equities (<=5% from 52WH):** 573
 - **Liquid DarvaX Pattern Setups (Turnover >= Rs 0.50 Cr):** 4
 
 ## 1. Top Liquid DarvaX Pattern Setups (Turnover >= Rs 0.50 Cr)
@@ -38,6 +38,7 @@
 | 2026-12-10 | 512065 | MRUTR | MRUGESH TRADING LTD. | Food Distribution | 217.75 | 4.99 | 217.75 | 0.0 | YES | 12332.22 | 15.98 | 733984 | 177.79 | 35.46 | 207.4 | 133.85 | 5581.08 | 5095.34 | NO | NONE |
 | 2026-12-10 | 513343 | TIKONA | Tikona Communication Limited | Telecom Services | 44.91 | 4.98 | 44.91 | 0.0 | YES | 130.18 | 0.0 | 35 | 52.24 | 27.7 | 42.78 | 30.93 | 9.01 | 1.05 | NO | NONE |
 | 2026-12-10 | 517172 | PERVASIVE | Pervasive Commodities Limited | Farm Products | 33.7 | 4.98 | 33.7 | 0.0 | YES | 2381.22 | 4.7 | 1394567 | 154.36 | 35.39 | 32.1 | 20.74 | 53093.37 | 62508.61 | NO | NONE |
+| 2026-12-10 | 543798 | PATRON | Patron Exim Limited | Chemicals | 3.37 | 4.98 | 3.53 | 4.53 | NEAR | 7.83 | 0.83 | 2460000 | 75.41 | 40.19 | 3.21 | 1.92 | 167567.57 | 1108108.11 | NO | NONE |
 | 2026-12-10 | 539198 | CAPFIN | Capfin India Limited | Credit Services | 153.45 | 4.96 | 153.5 | 0.03 | YES | 66.5 | 0.02 | 1357 | 50.8 | 27.5 | 146.2 | 106.0 | 0.43 | 12.74 | NO | NONE |
 | 2026-12-10 | 543613 | MAFIA | MAFIA TRENDS LIMITED | Apparel Retail | 10.37 | 4.96 | 10.63 | 2.45 | NEAR | 4.6 | 0.09 | 84000 | 129.77 | 34.51 | 9.88 | 6.47 | 9248.55 | 12138.73 | NO | NONE |
 | 2026-12-10 | 507663 | SIGNGCL | SIGNATURE GREEN CORPORATION LI | Packaged Foods | 7.68 | 4.92 | 7.68 | 0.0 | YES | 2.17 | 0.0 | 1 | 103.9 | 34.97 | 7.32 | 4.76 | 0.21 | 0.21 | NO | NONE |
@@ -82,7 +83,7 @@
 | 2026-12-10 | 544896 | HEGRAPHITE | HEG Limited | Electrical Equipment & Parts | 588.9 | 1.66 | 608.25 | 3.18 | NEAR | 11284.36 | 1.18 | 19679 | 9.7 | 9.58 | 600.0 | 542.55 | 27.28 | 34.02 | NO | NONE |
 | 2026-12-10 | 514234 | SANGAMIND | SANGAM (INDIA) LTD. | Textile Manufacturing | 730.65 | 1.62 | 760.0 | 3.86 | NEAR | 3598.4 | 0.21 | 2801 | 26.57 | 8.97 | 760.0 | 691.8 | 10.35 | 3.97 | NO | NONE |
 | 2026-12-10 | 544397 | ATHERENERG | Ather Energy Limited | Auto Manufacturers | 2035.3 | 1.46 | 2063.35 | 1.36 | NEAR | 78579.27 | 19.91 | 97936 | 14.06 | 7.43 | 2063.35 | 1910.0 | 55.19 | 49.54 | YES | NONE |
-| 2026-12-10 | 544325 | ITCHOTELS | ITC Hotels Limited | Resorts & Casinos | 202.6 | 1.45 | 212.0 | 4.43 | NEAR | 42207.78 | 18.91 | 925703 | 19.71 | 9.03 | 205.9 | 187.3 | 1613.97 | 4716.96 | NO | NONE |
+| 2026-12-10 | 544325 | ITCHOTELS | ITC Hotels Limited | Resorts & Casinos | 202.6 | 1.45 | 207.5 | 2.36 | NEAR | 42207.78 | 18.91 | 925703 | 19.71 | 9.03 | 205.9 | 187.3 | 1613.97 | 4716.96 | NO | NONE |
 | 2026-12-10 | 531929 | INNOCORP | INNOCORP LTD. | Packaging & Containers | 7.3 | 1.39 | 7.55 | 3.31 | NEAR | 5.28 | 0.01 | 8547 | 78.54 | 29.92 | 7.32 | 5.13 | 3469.14 | 1588.66 | NO | NONE |
 | 2026-12-10 | 512109 | AVIVA | AVIVA INDUSTRIES LTD. | Building Materials | 75.9 | 1.38 | 79.49 | 4.52 | NEAR | 243.55 | 0.0 | 2 | 29.25 | 14.58 | 79.49 | 67.9 | 42.52 | 0.03 | YES | NONE |
 | 2026-12-10 | 544306 | SAILIFE | Sai Life Sciences Limited | Diagnostics & Research | 2031.75 | 1.38 | 2050.0 | 0.89 | NEAR | 39600.67 | 5.87 | 29058 | 30.62 | 10.08 | 2030.7 | 1826.1 | 36.03 | 15.68 | NO | NONE |

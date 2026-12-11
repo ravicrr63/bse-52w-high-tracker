@@ -3328,7 +3328,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 543775,0.0,Unclassified
 543776,0.0,Unclassified
 543782,0.0,Unclassified
-543798,0.0,Unclassified
 543799,0.0,Unclassified
 543804,0.0,Unclassified
 543805,0.0,Unclassified
@@ -5123,7 +5122,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 511441,5.79,Real Estate - Development
 513460,4.72,Steel
 503127,125.0,Real Estate Services
-512377,0.0,Unclassified
 514264,13.74,Textile Manufacturing
 517477,118.4,Real Estate - Diversified
 514138,164.62,Textile Manufacturing
@@ -5167,19 +5165,16 @@ Scrip_Code,Market_Cap_Cr,Industry
 531668,4.77,Entertainment
 531930,22.3,Conglomerates
 532332,61.68,Software - Application
-531343,0.0,Unclassified
 533252,778.04,Capital Markets
 537750,532.04,Capital Markets
 539012,23.56,Information Technology Services
 538212,13.8,Credit Services
-533093,0.0,Unclassified
 539679,45.95,Credit Services
 539979,107.08,Textile Manufacturing
 540151,218.32,Broadcasting
 539354,29.8,Packaging & Containers
 540497,440.37,Publishing
 540144,18.65,Engineering & Construction
-539151,0.0,Unclassified
 541006,22.93,Textile Manufacturing
 541302,33.29,Engineering & Construction
 543375,28.98,Engineering & Construction
@@ -5220,9 +5215,14 @@ Scrip_Code,Market_Cap_Cr,Industry
 545005,10056.76,Medical Care Facilities
 544987,1129.76,Metal Fabrication
 590018,75.28,Steel
-544969,0.0,Unclassified
-545000,0.0,Unclassified
+543798,7.83,Chemicals
+539151,0.0,Unclassified
 545011,0.0,Unclassified
+544969,0.0,Unclassified
+512377,0.0,Unclassified
+533093,0.0,Unclassified
+531343,0.0,Unclassified
+545000,0.0,Unclassified
 545045,0.0,Unclassified
-545047,0.0,Unclassified
 545048,0.0,Unclassified
+545047,0.0,Unclassified
