@@ -5142,13 +5142,11 @@ Scrip_Code,Market_Cap_Cr,Industry
 511593,23.36,Credit Services
 511714,330.25,Real Estate - Development
 514240,7.93,Textile Manufacturing
-500458,0.0,Unclassified
 512099,104.36,Specialty Business Services
 516078,75.36,Packaging & Containers
 514087,53.69,Textile Manufacturing
 512345,210.4,Engineering & Construction
 516092,55.04,Real Estate Services
-512377,0.0,Unclassified
 523483,85.64,Building Materials
 524570,270.45,Specialty Chemicals
 524210,14.93,Chemicals
@@ -5159,7 +5157,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 526751,5.13,"Furnishings, Fixtures & Appliances"
 526761,17.94,Lodging
 530197,367.35,Capital Markets
-521082,0.0,Unclassified
 530289,33.69,Capital Markets
 530421,8.14,Packaging & Containers
 530429,8.1,Specialty Chemicals
@@ -5172,7 +5169,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 531900,35.37,Engineering & Construction
 532344,187.28,Software - Application
 532744,10.34,Textile Manufacturing
-531343,0.0,Unclassified
 538611,26.85,Credit Services
 533629,16.17,Building Products & Equipment
 539098,60.0,Pollution & Treatment Controls
@@ -5180,9 +5176,7 @@ Scrip_Code,Market_Cap_Cr,Industry
 539167,72.09,Capital Markets
 539300,1168.18,Textile Manufacturing
 539518,665.73,Luxury Goods
-533093,0.0,Unclassified
 540515,4.36,Capital Markets
-539151,0.0,Unclassified
 540132,18.71,Packaging & Containers
 539911,5.74,Textile Manufacturing
 540647,113.54,Packaged Foods
@@ -5220,12 +5214,18 @@ Scrip_Code,Market_Cap_Cr,Industry
 544662,42.89,Luxury Goods
 544958,98.13,Electrical Equipment & Parts
 544889,10543.79,Drug Manufacturers - General
-545011,0.0,Unclassified
+512377,0.0,Unclassified
+521082,0.0,Unclassified
+531343,0.0,Unclassified
 545000,0.0,Unclassified
-545045,0.0,Unclassified
-545047,0.0,Unclassified
-545050,0.0,Unclassified
-545049,0.0,Unclassified
-545048,0.0,Unclassified
+533093,0.0,Unclassified
+545011,0.0,Unclassified
+539151,0.0,Unclassified
+500458,0.0,Unclassified
 545033,0.0,Unclassified
+545045,0.0,Unclassified
+545049,0.0,Unclassified
+545047,0.0,Unclassified
+545048,0.0,Unclassified
+545050,0.0,Unclassified
 545051,0.0,Unclassified
