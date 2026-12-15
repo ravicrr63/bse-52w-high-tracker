@@ -5137,7 +5137,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 506373,1288.19,Chemicals
 509423,11.76,Real Estate - Development
 511634,559.68,Information Technology Services
-500458,0.0,Unclassified
 504840,123.57,Packaging & Containers
 511194,50.86,Real Estate Services
 511730,34.37,Credit Services
@@ -5149,7 +5148,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 514280,84.35,Textile Manufacturing
 512618,8.71,Textile Manufacturing
 514460,5.41,Textile Manufacturing
-512377,0.0,Unclassified
 517399,5.82,Computer Hardware
 514300,53.19,Textile Manufacturing
 517423,31.01,Electronic Components
@@ -5163,7 +5161,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 522064,1898.53,Specialty Industrial Machinery
 523260,23.91,Packaging & Containers
 523283,181.2,Footwear & Accessories
-521082,0.0,Unclassified
 523315,0.31,Packaging & Containers
 523832,17.33,Steel
 524204,60.56,Agricultural Inputs
@@ -5197,7 +5194,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 531647,674.59,Packaging & Containers
 532348,1217.35,Software - Application
 532167,11.68,Specialty Business Services
-531343,0.0,Unclassified
 532696,10.65,Education & Training Services
 532521,49.2,Consumer Electronics
 532796,16553.12,Auto Parts
@@ -5206,7 +5202,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 537800,44.18,Credit Services
 538596,10.5,Residential Construction
 538395,39.51,Capital Markets
-533093,0.0,Unclassified
 538833,41.13,Engineering & Construction
 538962,18957.28,Auto Parts
 538794,7.16,Real Estate - Development
@@ -5222,7 +5217,6 @@ Scrip_Code,Market_Cap_Cr,Industry
 540146,44.27,Department Stores
 540153,41776.87,Auto Parts
 539982,4.43,Specialty Chemicals
-539151,0.0,Unclassified
 542155,1.5,Lumber & Wood Production
 542677,11.33,Real Estate - Development
 543963,75.77,Drug Manufacturers - Specialty & Generic
@@ -5250,8 +5244,14 @@ Scrip_Code,Market_Cap_Cr,Industry
 544980,123.58,Specialty Industrial Machinery
 545048,106.12,Packaged Foods
 590072,221.93,Auto Parts
-545045,0.0,Unclassified
+521082,0.0,Unclassified
+512377,0.0,Unclassified
+533093,0.0,Unclassified
 545011,0.0,Unclassified
-545050,0.0,Unclassified
+539151,0.0,Unclassified
+531343,0.0,Unclassified
 545000,0.0,Unclassified
+500458,0.0,Unclassified
+545045,0.0,Unclassified
+545050,0.0,Unclassified
 545053,0.0,Unclassified
