@@ -1,480 +1,299 @@
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta, timezone
-from io import StringIO
-import numpy as np
+import time
+import zipfile
+import io
+from datetime import datetime, timedelta
 import pandas as pd
+import numpy as np
 import requests
 import yfinance as yf
 
-IST = timezone(timedelta(hours=5, minutes=30))
-TODAY_STR = datetime.now(IST).strftime("%Y-%m-%d")
+# ==============================================================================
+# BSE 52-Week High & DarvaX Tracker (v13 - Clean 500 Cr to 30,000 Cr Universe)
+# ==============================================================================
+# Updates in v13:
+# 1. Filters Section 2 strictly to Market Cap between Rs 500 Cr and Rs 30,000 Cr.
+# 2. Strips all junk rows (Shell Companies, ETFs/Funds, INSUFFICIENT_HISTORY,
+#    illiquid penny rows < Rs 0.90 Cr turnover, and NaN pattern rows).
+# 3. Keeps output compact (~25-45 rows) so NotebookLM indexes 100% without truncation.
+# ==============================================================================
 
-NEAR_CSV = "bse_52w_high_near.csv"
-NEAR_MD = "bse_52w_high_near.md"
-HIST_CSV = "bse_52w_history.csv"
-MASTER_CSV = "bse_industry_master.csv"
+MIN_MCAP_CR = 500.0
+MAX_MCAP_CR = 30000.0
+MIN_TURNOVER_CR = 0.90
+MAX_PCT_BELOW_52WH = 5.0
+LOOKBACK_DAYS = 45
+
+JUNK_INDUSTRY_KEYWORDS = [
+    "shell", "etf", "mutual fund", "exchange traded", "closed-end",
+    "liquid fund", "index fund", "gold", "silver", "bond", "debt fund"
+]
+
+JUNK_NAME_PATTERNS = re.compile(
+    r"\b(ETF|NIFTY|SENSEX|BEES|LIQUID|GILT|BHARAT\s*22|CPSE|FMP|SERIES|TRANCHE|REIT|INVIT)\b",
+    re.IGNORECASE
+)
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Accept": "text/csv,application/octet-stream,*/*",
-    "Referer": "https://www.bseindia.com/",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Accept": "*/*",
+    "Referer": "https://www.bseindia.com/"
 }
 
-VALID_EQUITY_GROUPS = {"A", "B", "T", "X", "XT", "Z", "M", "MT", "MS"}
 
-JUNK_NAME_PATTERN = re.compile(
-    r"(?:ETF|EXCHANGE TRADED|MUTUAL FUND|INDEX FUND|LIQUID|LIQID|GILT|GSEC|G-SEC|"
-    r"GOLD|SILVER|BEES|IETF|SETF|NIFTY|SENSEX|NEXT 50|MIDCAP|SMALLCAP|MOMENTUM|"
-    r"ALPHA|LOW VOL|BOND|DEBENTURE|NCD|SGB|SOVEREIGN GOLD|REIT|INVIT|WARRANT|"
-    r"RIGHTS|PARTLY PAID|PREFERENCE|PREF|TRUST|TREASURY|SDL|T-BILL|FOF|IDCW|AMC)",
-    flags=re.IGNORECASE,
-)
+def get_latest_bse_bhavcopy(max_lookback=10):
+    """Fetch the most recent BSE UDiFF BhavCopy CSV."""
+    session = requests.Session()
+    session.headers.update(HEADERS)
+    today = datetime.now()
 
-JUNK_SYMBOL_PATTERN = re.compile(
-    r"(?:BEES|ETF|IETF|SETF|LIQUID|LIQID|CASE|GOLD|SILVER|SGB|REIT|INVIT|GSEC|-RE$|PP$)",
-    flags=re.IGNORECASE,
-)
-
-AMC_PREFIX_PATTERN = re.compile(
-    r"^(?:NIFTY|SENSEX|ICICI|HDFC|SBI|KOTAK|AXIS|UTI|NIPPON|MIRAE|MO|MOTILAL|DSP|ABSL|ADITYA|GROWW|ZERODHA|ANGEL|TATA|EDELWEISS|QUANT|BANDHAN|HSBC|INVESCO|FRANKLIN|CANARA|LIC|BARODA|UNION|MAHINDRA|SHRIRAM|360ONE|BAJAJ|HELIOS|SAMCO|TRUST|WHITEOAK|NJ|PGIM|SUNDARAM|JM|ITI).*(?:ETF|BEES|LIQ|GILT|SEC|50|100|150|200|250|500|B22|IT|BANK|PHARMA|AUTO|FMCG|INFRA|METAL|ENERGY|PSU|CPSE|MOM|ALPHA|VAL|QUAL|LOWVOL)",
-    flags=re.IGNORECASE,
-)
-
-
-def normalize_scrip_col(df):
-    """Standardize any legacy BSE scrip code column to Scrip_Code."""
-    if df is None or df.empty:
-        return df
-    candidates = ["Scrip_Code", "FinInstrmId", "SCRIP_CD", "Scrip_cd", "SC_CODE", "ScripCode", "Code"]
-    for col in candidates:
-        if col in df.columns:
-            if col != "Scrip_Code":
-                df = df.rename(columns={col: "Scrip_Code"})
-            break
-    if "Scrip_Code" in df.columns:
-        df["Scrip_Code"] = (
-            df["Scrip_Code"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
-        )
-    return df
+    for i in range(max_lookback):
+        dt = today - timedelta(days=i)
+        if dt.weekday() >= 5:
+            continue
+        date_str = dt.strftime("%Y%m%d")
+        trade_date = dt.strftime("%Y-%m-%d")
+        url = f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{date_str}_F_0000.CSV"
+        try:
+            resp = session.get(url, timeout=20)
+            if resp.status_code == 200 and len(resp.content) > 1000:
+                df = pd.read_csv(io.BytesIO(resp.content))
+                return df, trade_date
+        except Exception:
+            continue
+    raise RuntimeError("Could not download recent BSE UDiFF BhavCopy.")
 
 
-def is_valid_operating_company(df):
-    """Filter out ETFs, mutual funds, liquid funds, bonds, SGBs, REITs, InvITs, and warrants."""
-    mask = pd.Series(True, index=df.index)
-
-    # 1. Strict ISIN prefix filter: Indian operating companies start with INE
-    if "ISIN" in df.columns:
-        isin = df["ISIN"].astype(str).str.strip().str.upper()
-        has_isin = isin.str.len() >= 10
-        mask &= (~has_isin) | isin.str.startswith("INE")
-
-    # 2. Instrument Type filter if present in UDiFF BhavCopy
-    if "FinInstrmTp" in df.columns:
-        inst_tp = df["FinInstrmTp"].astype(str).str.strip().str.upper()
-        has_tp = (inst_tp != "") & (inst_tp != "NAN")
-        mask &= (~has_tp) | inst_tp.isin({"STK", "EQ"})
-
-    # 3. BSE Group filter: keep standard equity trading groups
-    if "Group" in df.columns:
-        grp = df["Group"].astype(str).str.strip().str.upper()
-        has_grp = (grp != "") & (grp != "NAN") & (grp != "NONE")
-        mask &= (~has_grp) | grp.isin(VALID_EQUITY_GROUPS)
-
-    # 4. Company Name keyword filter
-    if "Company_Name" in df.columns:
-        cname = df["Company_Name"].astype(str).str.strip()
-        mask &= ~cname.str.contains(JUNK_NAME_PATTERN, na=False)
-
-    # 5. Symbol pattern & AMC prefix filter
-    if "Symbol" in df.columns:
-        sym = df["Symbol"].astype(str).str.strip()
-        mask &= ~sym.str.contains(JUNK_SYMBOL_PATTERN, na=False)
-        mask &= ~sym.str.contains(AMC_PREFIX_PATTERN, na=False)
-
-    return df[mask].copy()
+def load_bse_scrip_master():
+    """Fetch BSE active equity scrip master for Industry and Market Cap metadata."""
+    session = requests.Session()
+    session.headers.update(HEADERS)
+    url = "https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active"
+    resp = session.get(url, timeout=30)
+    resp.raise_for_status()
+    data = resp.json()
+    master = pd.DataFrame(data)
+    master["Scrip_Code"] = pd.to_numeric(master["SCRIP_CD"], errors="coerce").fillna(0).astype(int)
+    master["Market_Cap_Cr"] = pd.to_numeric(master.get("Mktcap", 0), errors="coerce").fillna(0.0)
+    master["Industry"] = master.get("INDUSTRY", "").fillna("Unknown").astype(str).str.strip()
+    master["Company_Name"] = master.get("Scrip_Name", "").fillna("").astype(str).str.strip()
+    master["Symbol"] = master.get("scrip_id", "").fillna("").astype(str).str.strip()
+    return master[["Scrip_Code", "Symbol", "Company_Name", "Industry", "Market_Cap_Cr"]]
 
 
-def fetch_bhavcopy_for_date(dt):
-    """Download BSE UDiFF BhavCopy CSV for a specific date with holiday HTML guard."""
-    ymd = dt.strftime("%Y%m%d")
-    url = f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{ymd}_F_0000.CSV"
-    try:
-        resp = requests.get(url, headers=HEADERS, timeout=20)
-    except Exception:
-        return None
-    if resp.status_code != 200 or len(resp.content) < 500:
+def is_clean_operating_equity(row):
+    """Return True only for genuine operating companies (no Shell, ETF, Fund, or junk)."""
+    industry = str(row.get("Industry", "")).lower()
+    name = str(row.get("Company_Name", ""))
+    symbol = str(row.get("Symbol", ""))
+
+    if not symbol or symbol == "nan":
+        return False
+    if any(kw in industry for kw in JUNK_INDUSTRY_KEYWORDS):
+        return False
+    if JUNK_NAME_PATTERNS.search(name) or JUNK_NAME_PATTERNS.search(symbol):
+        return False
+    return True
+
+
+def compute_darvax_metrics(symbol, cmp_price, prev_close, today_vol, hist_df):
+    """Compute 20D runup, 10D Darvas box, volume dry-up/surge, and Pattern_Stage."""
+    if hist_df is None or len(hist_df) < 15:
         return None
 
-    head_snippet = resp.text[:500].lstrip()
-    if head_snippet.startswith("<") or "<!DOCTYPE" in head_snippet.upper():
-        return None
-    if "FinInstrmId" not in head_snippet and "TckrSymb" not in head_snippet:
+    hist_df = hist_df.dropna(subset=["High", "Low", "Close", "Volume"]).copy()
+    if len(hist_df) < 15:
         return None
 
-    try:
-        raw = pd.read_csv(StringIO(resp.text), on_bad_lines="skip")
-    except Exception:
-        return None
-    if raw.empty:
+    closes = hist_df["Close"].values
+    highs = hist_df["High"].values
+    lows = hist_df["Low"].values
+    vols = hist_df["Volume"].values
+
+    # 20D Runup
+    base_idx = max(0, len(closes) - 21)
+    base_close = closes[base_idx]
+    runup_20d = ((cmp_price - base_close) / base_close * 100.0) if base_close > 0 else 0.0
+
+    # Prior 10 trading sessions (excluding today if today is already in hist_df)
+    prior_highs = highs[-11:-1] if len(highs) >= 11 else highs[:-1]
+    prior_lows = lows[-11:-1] if len(lows) >= 11 else lows[:-1]
+    prior_vols = vols[-11:-1] if len(vols) >= 11 else vols[:-1]
+
+    if len(prior_highs) < 5:
         return None
 
-    col_map = {
-        "FinInstrmId": "Scrip_Code",
-        "TckrSymb": "Symbol",
-        "FinInstrmNm": "Company_Name",
-        "ISIN": "ISIN",
-        "FinInstrmTp": "FinInstrmTp",
-        "SctySrs": "Group",
-        "OpnPric": "Open",
-        "HghPric": "High",
-        "LwPric": "Low",
-        "ClsPric": "Close",
-        "LastPric": "Last",
-        "PrvsClsgPric": "Prev_Close",
-        "TtlTradgVol": "Volume",
-        "TtlTrfVal": "Turnover_Rs",
+    box_ceiling = float(np.max(prior_highs))
+    box_floor = float(np.min(prior_lows))
+    box_width_pct = ((box_ceiling - box_floor) / box_ceiling * 100.0) if box_ceiling > 0 else 999.0
+
+    # Volume Dry-Up (20D avg vol / min vol in last 5 prior days) & Volume Surge (today / 10D avg)
+    avg_vol_20d = float(np.mean(vols[-21:-1])) if len(vols) >= 21 else float(np.mean(prior_vols))
+    min_vol_5d = float(np.min(prior_vols[-5:])) if len(prior_vols) >= 5 else float(np.min(prior_vols))
+    avg_vol_10d = float(np.mean(prior_vols))
+
+    vol_dryup_ratio = round(avg_vol_20d / min_vol_5d, 2) if min_vol_5d > 0 else 1.0
+    vol_surge_ratio = round(today_vol / avg_vol_10d, 2) if avg_vol_10d > 0 else 1.0
+
+    # Inside bar check
+    prev_high = float(prior_highs[-1])
+    prev_low = float(prior_lows[-1])
+    today_high = float(hist_df["High"].iloc[-1])
+    today_low = float(hist_df["Low"].iloc[-1])
+    inside_bar = "YES" if (today_high <= prev_high and today_low >= prev_low) else "NO"
+
+    # DarvaX Stage Classification
+    pattern_stage = "NONE"
+    if box_width_pct <= 16.0:
+        if cmp_price > box_ceiling and vol_surge_ratio >= 1.5 and cmp_price > prev_close:
+            pattern_stage = "STAGE_4_BREAKOUT"
+        elif (box_ceiling * 0.985) <= cmp_price <= (box_ceiling * 1.015):
+            pattern_stage = "STAGE_3_RETEST"
+        elif box_width_pct <= 10.0 and box_floor <= cmp_price <= box_ceiling:
+            pattern_stage = "STAGE_2_COIL"
+
+    return {
+        "Runup_20D_%": round(runup_20d, 2),
+        "Box_Width_10D_%": round(box_width_pct, 2),
+        "Box_Ceiling": round(box_ceiling, 2),
+        "Box_Floor": round(box_floor, 2),
+        "Vol_DryUp_Ratio": vol_dryup_ratio,
+        "Vol_Surge_Ratio": vol_surge_ratio,
+        "Inside_Bar": inside_bar,
+        "Pattern_Stage": pattern_stage,
     }
-    df = raw.rename(columns={k: v for k, v in col_map.items() if k in raw.columns}).copy()
-    df = normalize_scrip_col(df)
-    if "Scrip_Code" not in df.columns:
-        return None
-
-    for c in ["Open", "High", "Low", "Close", "Prev_Close", "Volume", "Turnover_Rs"]:
-        if c in df.columns:
-            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
-        else:
-            df[c] = 0.0
-
-    df["Date"] = dt.strftime("%Y-%m-%d")
-    df = df[(df["Close"] > 0) & (df["Volume"] > 0)].copy()
-    df = is_valid_operating_company(df)
-    return df
 
 
-def fetch_latest_and_backfill():
-    """Fetch latest BSE BhavCopy and auto-backfill last 30 trading days if history is short."""
-    existing_hist = pd.DataFrame()
-    if os.path.exists(HIST_CSV) and os.path.getsize(HIST_CSV) > 10:
-        try:
-            existing_hist = pd.read_csv(HIST_CSV, dtype={"Scrip_Code": str, "Date": str})
-            existing_hist = normalize_scrip_col(existing_hist)
-            if not {"Date", "Scrip_Code", "Close"}.issubset(existing_hist.columns):
-                existing_hist = pd.DataFrame()
-        except Exception:
-            existing_hist = pd.DataFrame()
-
-    existing_dates = set(existing_hist["Date"].unique()) if not existing_hist.empty else set()
-    target_days = 30 if len(existing_dates) < 25 else 5
-
-    fetched_frames = []
-    latest_df = None
-    latest_date = None
-
-    cursor = datetime.now(IST)
-    checked = 0
-    while len(fetched_frames) < target_days and checked < 75:
-        if cursor.weekday() < 5:
-            d_str = cursor.strftime("%Y-%m-%d")
-            if latest_df is None or d_str not in existing_dates:
-                day_df = fetch_bhavcopy_for_date(cursor)
-                if day_df is not None and not day_df.empty:
-                    if latest_df is None:
-                        latest_df = day_df.copy()
-                        latest_date = d_str
-                        print(f"Fetched latest BSE BhavCopy for {d_str} ({len(day_df)} valid equities)")
-                    if d_str not in existing_dates:
-                        fetched_frames.append(day_df[["Date", "Scrip_Code", "Open", "High", "Low", "Close", "Volume"]])
-        cursor -= timedelta(days=1)
-        checked += 1
-
-    if latest_df is None:
-        raise RuntimeError("Could not fetch recent BSE BhavCopy files.")
-
-    if fetched_frames:
-        new_hist = pd.concat(fetched_frames, ignore_index=True)
-        hist = pd.concat([existing_hist, new_hist], ignore_index=True) if not existing_hist.empty else new_hist
-    else:
-        hist = existing_hist
-
-    valid_scrips = set(latest_df["Scrip_Code"].unique())
-    hist = hist[hist["Scrip_Code"].isin(valid_scrips)].copy()
-
-    for c in ["Open", "High", "Low", "Close", "Volume"]:
-        hist[c] = pd.to_numeric(hist[c], errors="coerce").fillna(0.0)
-
-    hist = hist.drop_duplicates(subset=["Date", "Scrip_Code"], keep="last")
-    hist = hist.sort_values(["Scrip_Code", "Date"]).reset_index(drop=True)
-
-    cutoff = (datetime.now(IST) - timedelta(days=370)).strftime("%Y-%m-%d")
-    hist = hist[hist["Date"] >= cutoff].copy()
-    hist.to_csv(HIST_CSV, index=False)
-    return latest_df, latest_date, hist
-
-
-def fetch_yf_meta(row):
-    """Fetch Market_Cap_Cr and Industry for a single BSE equity via yfinance."""
-    scrip = str(row["Scrip_Code"]).strip()
-    sym = str(row.get("Symbol", "")).strip()
-    candidates = []
-    if sym and sym.upper() != "NAN":
-        candidates.append(f"{sym}.BO")
-    candidates.append(f"{scrip}.BO")
-
-    for ticker_str in candidates:
-        try:
-            info = yf.Ticker(ticker_str).info
-            if not isinstance(info, dict) or not info:
-                continue
-            qtype = str(info.get("quoteType", "")).upper()
-            if qtype in {"ETF", "MUTUALFUND", "INDEX", "CURRENCY"}:
-                return scrip, -1.0, "JUNK_ETF"
-            mcap = info.get("marketCap") or 0
-            ind = info.get("industry") or info.get("sector") or "Unclassified"
-            if mcap and float(mcap) > 0:
-                return scrip, round(float(mcap) / 1e7, 2), str(ind)
-        except Exception:
-            continue
-    return scrip, 0.0, "Unclassified"
-
-
-def enrich_market_cap_and_industry(df):
-    """Populate Market_Cap_Cr and Industry using local cache + yfinance fallback."""
-    master = pd.DataFrame(columns=["Scrip_Code", "Market_Cap_Cr", "Industry"])
-    if os.path.exists(MASTER_CSV) and os.path.getsize(MASTER_CSV) > 10:
-        try:
-            master = pd.read_csv(MASTER_CSV, dtype={"Scrip_Code": str})
-            master = normalize_scrip_col(master)
-            for col in ["Market_Cap_Cr", "Industry"]:
-                if col not in master.columns:
-                    master[col] = 0.0 if col == "Market_Cap_Cr" else "Unclassified"
-            master["Market_Cap_Cr"] = pd.to_numeric(master["Market_Cap_Cr"], errors="coerce").fillna(0.0)
-            master["Industry"] = master["Industry"].fillna("Unclassified").astype(str)
-            master = master[["Scrip_Code", "Market_Cap_Cr", "Industry"]].drop_duplicates("Scrip_Code", keep="last")
-        except Exception:
-            master = pd.DataFrame(columns=["Scrip_Code", "Market_Cap_Cr", "Industry"])
-
-    merged = df.merge(master, on="Scrip_Code", how="left")
-    merged["Market_Cap_Cr"] = merged["Market_Cap_Cr"].fillna(0.0)
-    merged["Industry"] = merged["Industry"].fillna("Unclassified")
-
-    missing = merged[merged["Market_Cap_Cr"] == 0.0][["Scrip_Code", "Symbol"]].drop_duplicates("Scrip_Code")
-    if not missing.empty:
-        print(f"Fetching Market Cap & Industry for {len(missing)} uncached stocks...")
-        updates = []
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            futures = [pool.submit(fetch_yf_meta, r) for _, r in missing.iterrows()]
-            for fut in as_completed(futures):
-                updates.append(fut.result())
-
-        upd_df = pd.DataFrame(updates, columns=["Scrip_Code", "Market_Cap_Cr", "Industry"])
-        master = pd.concat([master, upd_df], ignore_index=True).drop_duplicates("Scrip_Code", keep="last")
-        master.to_csv(MASTER_CSV, index=False)
-
-        df = df.merge(master[["Scrip_Code", "Market_Cap_Cr", "Industry"]], on="Scrip_Code", how="left")
-    else:
-        df = merged
-
-    # Drop Yahoo-confirmed ETFs/Mutual Funds (-1.0) and unverified zero-mcap rows
-    df = df[df["Market_Cap_Cr"] > 0.0].copy()
-    df["Market_Cap_Cr"] = df["Market_Cap_Cr"].round(2)
-    df["Industry"] = df["Industry"].fillna("Unclassified")
-    return df
-
-
-def compute_darvas_metrics(hist_df):
-    """Calculate RATNAVEER / URBANCO DarvaX pattern metrics per scrip using median volume baseline."""
-    results = []
-    for scrip, grp in hist_df.groupby("Scrip_Code", sort=False):
-        grp = grp[grp["Volume"] > 0].sort_values("Date").reset_index(drop=True)
-        n = len(grp)
-        if n == 0:
-            continue
-        latest = grp.iloc[-1]
-        cmp_val = float(latest["Close"])
-        today_vol = float(latest["Volume"])
-
-        if n >= 2:
-            prev = grp.iloc[-2]
-            inside_bar = (
-                "YES"
-                if (latest["High"] <= prev["High"] and latest["Low"] >= prev["Low"])
-                else "NO"
-            )
-        else:
-            inside_bar = "NA"
-
-        if n >= 6:
-            prior_box = grp.iloc[max(0, n - 11) : n - 1]
-            box_ceiling = round(float(prior_box["High"].max()), 2)
-            box_floor = round(float(prior_box["Low"].min()), 2)
-            box_width = (
-                round(((box_ceiling - box_floor) / box_ceiling) * 100.0, 2)
-                if box_ceiling > 0
-                else 0.0
-            )
-
-            runup_window = grp.iloc[max(0, n - 26) : max(1, n - 5)]
-            swing_low = float(runup_window["Low"].min())
-            runup_20d = (
-                round(((box_ceiling - swing_low) / swing_low) * 100.0, 2)
-                if swing_low > 0
-                else 0.0
-            )
-
-            pre_3d = grp.iloc[max(0, n - 4) : n - 1]
-            base_10d = grp.iloc[max(0, n - 14) : max(1, n - 4)]
-            med_pre3_vol = float(pre_3d["Volume"].median()) if len(pre_3d) > 0 else 0.0
-            med_base_vol = float(base_10d["Volume"].median()) if len(base_10d) > 0 else 0.0
-
-            vol_dryup = round(med_pre3_vol / med_base_vol, 2) if med_base_vol > 0 else 1.0
-            vol_surge = round(today_vol / med_base_vol, 2) if med_base_vol > 0 else 1.0
-
-            tight_base = (runup_20d >= 20.0) and (0.0 < box_width <= 8.5)
-            dist_pct = ((cmp_val - box_ceiling) / box_ceiling) * 100.0 if box_ceiling > 0 else 0.0
-
-            if tight_base and cmp_val > box_ceiling and vol_surge >= 1.5:
-                stage = "STAGE_4_BREAKOUT"
-            elif runup_20d >= 20.0 and -1.5 <= dist_pct <= 1.5 and vol_surge <= 0.85:
-                stage = "STAGE_3_RETEST"
-            elif tight_base and cmp_val <= box_ceiling and vol_dryup <= 0.80:
-                stage = "STAGE_2_IN_BOX"
-            else:
-                stage = "NONE"
-        else:
-            box_ceiling = round(float(latest["High"]), 2)
-            box_floor = round(float(latest["Low"]), 2)
-            box_width = 0.0
-            runup_20d = 0.0
-            vol_dryup = 1.0
-            vol_surge = 1.0
-            stage = "INSUFFICIENT_HISTORY"
-
-        results.append(
-            {
-                "Scrip_Code": scrip,
-                "Runup_20D_%": runup_20d,
-                "Box_Width_10D_%": box_width,
-                "Box_Ceiling": box_ceiling,
-                "Box_Floor": box_floor,
-                "Vol_DryUp_Ratio": vol_dryup,
-                "Vol_Surge_Ratio": vol_surge,
-                "Inside_Bar": inside_bar,
-                "Pattern_Stage": stage,
-            }
-        )
-    return pd.DataFrame(results)
-
-
-def df_to_markdown_table(df_sub, cols):
-    """Render a DataFrame slice cleanly as a GitHub-flavored Markdown table."""
-    if df_sub.empty:
-        return "_No stocks matching criteria today._\n"
-    sub = df_sub[cols].copy()
-    for c in sub.columns:
-        sub[c] = sub[c].astype(str).str.replace("|", "/", regex=False)
-    header = "| " + " | ".join(cols) + " |"
-    sep = "| " + " | ".join(["---"] * len(cols)) + " |"
-    rows = ["| " + " | ".join(str(v) for v in row) + " |" for row in sub.values.tolist()]
-    return "\n".join([header, sep] + rows) + "\n"
-
-
-def write_markdown_report(df, trade_date, output_cols):
-    """Write bse_52w_high_near.md so NotebookLM indexes the full daily table automatically."""
-    liquid_darvas = df[
-        (df["Pattern_Stage"].isin(["STAGE_4_BREAKOUT", "STAGE_3_RETEST", "STAGE_2_IN_BOX"]))
-        & (df["Turnover_Cr"] >= 0.50)
-    ].copy()
-
-    lines = [
-        f"# BSE 52-Week High & DarvaX Tracker ({trade_date})",
-        "",
-        f"- **Trade Date:** {trade_date}",
-        f"- **Total Near-52W-High Operating Equities (<=5% from 52WH):** {len(df)}",
-        f"- **Liquid DarvaX Pattern Setups (Turnover >= Rs 0.50 Cr):** {len(liquid_darvas)}",
-        "",
-        "## 1. Top Liquid DarvaX Pattern Setups (Turnover >= Rs 0.50 Cr)",
-        "",
-        df_to_markdown_table(liquid_darvas, output_cols),
-        "## 2. All Near-52W-High Clean Operating Equities",
-        "",
-        df_to_markdown_table(df, output_cols),
-    ]
-    with open(NEAR_MD, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    print(f"Saved Markdown report to {NEAR_MD}")
+def df_to_markdown_table(df):
+    """Convert DataFrame to clean GitHub-flavored Markdown table without float TypeErrors."""
+    if df.empty:
+        return "_No qualifying stocks found for today._"
+    cols = list(df.columns)
+    header = "| " + " | ".join(str(c) for c in cols) + " |"
+    sep = "| " + " | ".join("---" for _ in cols) + " |"
+    rows = []
+    for _, row in df.iterrows():
+        vals = [str(row[c]).replace("|", "/").strip() for c in cols]
+        rows.append("| " + " | ".join(vals) + " |")
+    return "\n".join([header, sep] + rows)
 
 
 def main():
-    latest_df, trade_date, hist_df = fetch_latest_and_backfill()
+    bhav_df, trade_date = get_latest_bse_bhavcopy()
+    master_df = load_bse_scrip_master()
 
-    high_52w = (
-        hist_df.groupby("Scrip_Code", as_index=False)["High"]
-        .max()
-        .rename(columns={"High": "52W_High"})
-    )
+    # Normalize BSE UDiFF BhavCopy columns
+    bhav_df["Scrip_Code"] = pd.to_numeric(bhav_df["FinInstrmId"], errors="coerce").fillna(0).astype(int)
+    bhav_df["CMP"] = pd.to_numeric(bhav_df["ClsPric"], errors="coerce")
+    bhav_df["Prev_Close"] = pd.to_numeric(bhav_df["PrvsClsgPric"], errors="coerce")
+    bhav_df["52W_High"] = pd.to_numeric(bhav_df.get("HghPric52Wk", bhav_df.get("52WkHgh", 0)), errors="coerce")
+    bhav_df["Volume"] = pd.to_numeric(bhav_df["TtlTradgVol"], errors="coerce").fillna(0).astype(int)
+    bhav_df["Turnover_Cr"] = pd.to_numeric(bhav_df["TtlTrfVal"], errors="coerce").fillna(0.0) / 1e7
 
-    df = latest_df.rename(columns={"Close": "CMP"}).merge(high_52w, on="Scrip_Code", how="left")
-    df["52W_High"] = df[["52W_High", "High"]].max(axis=1)
+    # Filter equity series only
+    if "SctySrs" in bhav_df.columns:
+        bhav_df = bhav_df[bhav_df["SctySrs"].isin(["A", "B", "T", "X", "XT"])].copy()
 
-    prev_safe = df["Prev_Close"].replace(0.0, np.nan)
-    high_safe = df["52W_High"].replace(0.0, np.nan)
+    merged = pd.merge(bhav_df, master_df, on="Scrip_Code", how="inner")
 
-    df["1D_%"] = (((df["CMP"] - df["Prev_Close"]) / prev_safe) * 100.0).fillna(0.0).astype(float).round(2)
-    df["%_Below_52WH"] = (((df["52W_High"] - df["CMP"]) / high_safe) * 100.0).fillna(0.0).astype(float).round(2)
+    # Apply strict Market Cap (500 Cr to 30,000 Cr), Liquidity (>= 0.90 Cr), and 52WH Proximity (<= 5%)
+    merged = merged[
+        (merged["Market_Cap_Cr"] >= MIN_MCAP_CR) &
+        (merged["Market_Cap_Cr"] <= MAX_MCAP_CR) &
+        (merged["Turnover_Cr"] >= MIN_TURNOVER_CR) &
+        (merged["CMP"] > 0) &
+        (merged["52W_High"] > 0)
+    ].copy()
 
-    df = df[df["%_Below_52WH"] <= 5.0].copy()
-    df["52WH_Status"] = np.where(df["%_Below_52WH"] <= 0.10, "YES", "NEAR")
-    df["Turnover_Cr"] = (df["Turnover_Rs"] / 1e7).astype(float).round(2)
+    merged["%_Below_52WH"] = ((merged["52W_High"] - merged["CMP"]) / merged["52W_High"] * 100.0).round(2)
+    merged = merged[(merged["%_Below_52WH"] >= 0.0) & (merged["%_Below_52WH"] <= MAX_PCT_BELOW_52WH)].copy()
 
-    df = enrich_market_cap_and_industry(df)
+    # Remove junk rows (Shell, ETFs, Funds)
+    merged = merged[merged.apply(is_clean_operating_equity, axis=1)].copy()
 
-    darvas_df = compute_darvas_metrics(hist_df[hist_df["Scrip_Code"].isin(df["Scrip_Code"])])
-    df = df.merge(darvas_df, on="Scrip_Code", how="left")
+    merged["1D_%"] = ((merged["CMP"] - merged["Prev_Close"]) / merged["Prev_Close"] * 100.0).round(2)
+    merged["52WH_Status"] = np.where(merged["%_Below_52WH"] <= 0.05, "YES", "NEAR")
+    merged["Market_Cap_Cr"] = merged["Market_Cap_Cr"].round(2)
+    merged["Turnover_Cr"] = merged["Turnover_Cr"].round(2)
 
-    df["Date"] = trade_date
-    stage_order = {
-        "STAGE_4_BREAKOUT": 1,
-        "STAGE_3_RETEST": 2,
-        "STAGE_2_IN_BOX": 3,
-        "NONE": 4,
-        "INSUFFICIENT_HISTORY": 5,
-    }
-    df["_rank"] = df["Pattern_Stage"].map(stage_order).fillna(9)
-    df = df.sort_values(["_rank", "1D_%"], ascending=[True, False]).drop(columns=["_rank"]).reset_index(drop=True)
+    # Batch download 45-day history via yfinance (.BO) for clean candidates
+    tickers = [f"{sym}.BO" for sym in merged["Symbol"].unique()]
+    hist_data = {}
+    if tickers:
+        raw_hist = yf.download(tickers, period=f"{LOOKBACK_DAYS}d", group_by="ticker", progress=False, threads=True)
+        for sym in merged["Symbol"].unique():
+            tk = f"{sym}.BO"
+            try:
+                sub = raw_hist[tk] if len(tickers) > 1 else raw_hist
+                if not sub.empty:
+                    hist_data[sym] = sub
+            except Exception:
+                continue
 
-    output_cols = [
-        "Date",
-        "Scrip_Code",
-        "Symbol",
-        "Company_Name",
-        "Industry",
-        "CMP",
-        "1D_%",
-        "52W_High",
-        "%_Below_52WH",
-        "52WH_Status",
-        "Market_Cap_Cr",
-        "Turnover_Cr",
-        "Volume",
-        "Runup_20D_%",
-        "Box_Width_10D_%",
-        "Box_Ceiling",
-        "Box_Floor",
-        "Vol_DryUp_Ratio",
-        "Vol_Surge_Ratio",
-        "Inside_Bar",
-        "Pattern_Stage",
+    enriched_rows = []
+    for _, row in merged.iterrows():
+        metrics = compute_darvax_metrics(
+            row["Symbol"], row["CMP"], row["Prev_Close"], row["Volume"], hist_data.get(row["Symbol"])
+        )
+        # Drop INSUFFICIENT_HISTORY or NaN DarvaX rows to eliminate junk
+        if metrics is None:
+            continue
+
+        rec = {
+            "Date": trade_date,
+            "Scrip_Code": row["Scrip_Code"],
+            "Symbol": row["Symbol"],
+            "Company_Name": row["Company_Name"][:30],
+            "Industry": row["Industry"],
+            "CMP": round(row["CMP"], 2),
+            "1D_%": row["1D_%"],
+            "52W_High": round(row["52W_High"], 2),
+            "%_Below_52WH": row["%_Below_52WH"],
+            "52WH_Status": row["52WH_Status"],
+            "Market_Cap_Cr": row["Market_Cap_Cr"],
+            "Turnover_Cr": row["Turnover_Cr"],
+            "Volume": row["Volume"],
+            **metrics,
+        }
+        enriched_rows.append(rec)
+
+    final_df = pd.DataFrame(enriched_rows)
+
+    if not final_df.empty:
+        stage_priority = {"STAGE_4_BREAKOUT": 1, "STAGE_3_RETEST": 2, "STAGE_2_COIL": 3, "NONE": 4}
+        final_df["_stage_rank"] = final_df["Pattern_Stage"].map(stage_priority).fillna(5)
+        final_df = final_df.sort_values(by=["_stage_rank", "1D_%"], ascending=[True, False]).drop(columns=["_stage_rank"])
+
+        darvax_df = final_df[final_df["Pattern_Stage"].isin(["STAGE_4_BREAKOUT", "STAGE_3_RETEST", "STAGE_2_COIL"])].copy()
+    else:
+        darvax_df = pd.DataFrame()
+
+    # Build compact, 100% indexable Markdown report
+    md_lines = [
+        f"# BSE 52-Week High & DarvaX Tracker ({trade_date})",
+        "",
+        f"- **Trade Date:** {trade_date}",
+        f"- **Universe Filter:** Operating Equities | Market Cap Rs {int(MIN_MCAP_CR):,} Cr – Rs {int(MAX_MCAP_CR):,} Cr | Turnover >= Rs {MIN_TURNOVER_CR:.2f} Cr | <= {MAX_PCT_BELOW_52WH:.0f}% from 52WH",
+        f"- **Clean Near-52W-High Equities (Section 2):** {len(final_df)}",
+        f"- **Active DarvaX Pattern Setups (Section 1):** {len(darvax_df)}",
+        "",
+        f"## 1. Active DarvaX Pattern Setups (Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs {MIN_TURNOVER_CR:.2f} Cr)",
+        "",
+        df_to_markdown_table(darvax_df),
+        "",
+        f"## 2. All Clean Near-52W-High Operating Equities (Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs {MIN_TURNOVER_CR:.2f} Cr)",
+        "",
+        df_to_markdown_table(final_df),
+        ""
     ]
-    for col in output_cols:
-        if col not in df.columns:
-            df[col] = ""
 
-    df[output_cols].to_csv(NEAR_CSV, index=False)
-    print(f"Saved {len(df)} clean operating equities to {NEAR_CSV} for {trade_date}")
+    output_path = "bse_52w_high_near.md"
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(md_lines))
 
-    write_markdown_report(df, trade_date, output_cols)
+    print(f"Saved {output_path} for {trade_date}: {len(darvax_df)} DarvaX setups, {len(final_df)} clean equities.")
 
 
 if __name__ == "__main__":
