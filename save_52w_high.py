@@ -8,23 +8,22 @@ import requests
 import yfinance as yf
 
 # ==============================================================================
-# BSE 52-Week High & DarvaX Tracker (v14 - Akamai-Safe BhavCopy + yfinance Fix)
+# BSE 52-Week High & DarvaX Tracker (v15 - Fix KeyError: 'CMP' & 52WH Fallback)
 # ==============================================================================
-# Fixes in v14:
-# 1. Eliminates the 403 Forbidden error from `api.bseindia.com` on GitHub Actions
-#    by using BSE BhavCopy columns (`FinInstrmId`, `TckrSymb`, `FinInstrmNm`)
-#    directly and fetching Market Cap + Industry via `yfinance` (`.BO`).
-# 2. Keeps strict Rs 500 Cr to Rs 30,000 Cr Market Cap and Rs 0.90 Cr Turnover
-#    filtering for both Section 1 and Section 2.
-# 3. Strips all junk rows (Shell Companies, ETFs/Funds, INSUFFICIENT_HISTORY,
-#    illiquid rows, and NaN rows).
+# Fixes in v15:
+# 1. Resolves `KeyError: 'CMP'` caused by pandas column re-assignment / empty
+#    filtering when BSE UDiFF BhavCopy omits `HghPric52Wk` (52-week high).
+# 2. Dynamically detects BhavCopy column names (case-insensitive) and falls back
+#    to 1-year `yfinance` (`.BO`) high if the BhavCopy lacks a 52W High column.
+# 3. Keeps strict Rs 500 Cr to Rs 30,000 Cr Market Cap and Rs 0.90 Cr Turnover
+#    filtering for both Section 1 and Section 2, stripping all junk rows.
 # ==============================================================================
 
 MIN_MCAP_CR = 500.0
 MAX_MCAP_CR = 30000.0
 MIN_TURNOVER_CR = 0.90
 MAX_PCT_BELOW_52WH = 5.0
-LOOKBACK_DAYS = 45
+LOOKBACK_DAYS = 370  # Full 1-year lookback so 52W High is always accurate
 
 JUNK_INDUSTRY_KEYWORDS = [
     "shell", "etf", "mutual fund", "exchange traded", "closed-end",
@@ -62,10 +61,20 @@ def get_latest_bse_bhavcopy(max_lookback=10):
             resp = session.get(url, timeout=25)
             if resp.status_code == 200 and len(resp.content) > 1000:
                 df = pd.read_csv(io.BytesIO(resp.content))
+                df.columns = [str(c).strip() for c in df.columns]
                 return df, trade_date
         except Exception:
             continue
     raise RuntimeError("Could not download recent BSE UDiFF BhavCopy.")
+
+
+def find_col(df, candidates):
+    """Case-insensitive column finder for BSE UDiFF BhavCopy variations."""
+    col_map = {c.lower(): c for c in df.columns}
+    for cand in candidates:
+        if cand.lower() in col_map:
+            return col_map[cand.lower()]
+    return None
 
 
 def is_clean_operating_equity(symbol, company_name, industry="Unknown"):
@@ -84,7 +93,7 @@ def is_clean_operating_equity(symbol, company_name, industry="Unknown"):
 
 
 def fetch_yf_metadata(symbol):
-    """Fetch Market Cap (in Rs Cr) and Industry from Yahoo Finance (.BO) without hitting blocked BSE APIs."""
+    """Fetch Market Cap (in Rs Cr) and Industry from Yahoo Finance (.BO)."""
     try:
         tk = yf.Ticker(f"{symbol}.BO")
         info = tk.info or {}
@@ -100,8 +109,8 @@ def fetch_yf_metadata(symbol):
         return 0.0, "Unknown"
 
 
-def compute_darvax_metrics(cmp_price, prev_close, today_vol, hist_df):
-    """Compute 20D runup, 10D Darvas box, volume dry-up/surge, and Pattern_Stage."""
+def compute_darvax_metrics(cmp_price, prev_close, today_vol, bhav_52wh, hist_df):
+    """Compute 52W High, 20D runup, 10D Darvas box, volume ratios, and Pattern_Stage."""
     if hist_df is None or len(hist_df) < 15:
         return None
 
@@ -114,10 +123,24 @@ def compute_darvax_metrics(cmp_price, prev_close, today_vol, hist_df):
     lows = hist_df["Low"].values
     vols = hist_df["Volume"].values
 
+    # Determine accurate 52-week high (use BhavCopy 52WH if valid, else 1Y rolling high from yfinance)
+    yf_52wh = float(np.max(highs[-252:])) if len(highs) >= 252 else float(np.max(highs))
+    high_52w = max(float(bhav_52wh), cmp_price) if bhav_52wh > 0 else max(yf_52wh, cmp_price)
+    if high_52w <= 0:
+        return None
+
+    pct_below_52wh = round((high_52w - cmp_price) / high_52w * 100.0, 2)
+    if pct_below_52wh < 0.0 or pct_below_52wh > MAX_PCT_BELOW_52WH:
+        return None
+
+    status_52wh = "YES" if pct_below_52wh <= 0.05 else "NEAR"
+
+    # 20D Runup
     base_idx = max(0, len(closes) - 21)
     base_close = closes[base_idx]
     runup_20d = ((cmp_price - base_close) / base_close * 100.0) if base_close > 0 else 0.0
 
+    # Prior 10 trading sessions
     prior_highs = highs[-11:-1] if len(highs) >= 11 else highs[:-1]
     prior_lows = lows[-11:-1] if len(lows) >= 11 else lows[:-1]
     prior_vols = vols[-11:-1] if len(vols) >= 11 else vols[:-1]
@@ -152,6 +175,9 @@ def compute_darvax_metrics(cmp_price, prev_close, today_vol, hist_df):
             pattern_stage = "STAGE_2_COIL"
 
     return {
+        "52W_High": round(high_52w, 2),
+        "%_Below_52WH": pct_below_52wh,
+        "52WH_Status": status_52wh,
         "Runup_20D_%": round(runup_20d, 2),
         "Box_Width_10D_%": round(box_width_pct, 2),
         "Box_Ceiling": round(box_ceiling, 2),
@@ -180,39 +206,59 @@ def df_to_markdown_table(df):
 def main():
     bhav_df, trade_date = get_latest_bse_bhavcopy()
 
-    # Extract all required fields directly from BSE UDiFF BhavCopy (no blocked BSE API calls)
-    bhav_df["Scrip_Code"] = pd.to_numeric(bhav_df["FinInstrmId"], errors="coerce").fillna(0).astype(int)
-    bhav_df["Symbol"] = bhav_df.get("TckrSymb", "").fillna("").astype(str).str.strip()
-    bhav_df["Company_Name"] = bhav_df.get("FinInstrmNm", bhav_df["Symbol"]).fillna("").astype(str).str.strip()
-    bhav_df["CMP"] = pd.to_numeric(bhav_df["ClsPric"], errors="coerce")
-    bhav_df["Prev_Close"] = pd.to_numeric(bhav_df["PrvsClsgPric"], errors="coerce")
-    bhav_df["52W_High"] = pd.to_numeric(bhav_df.get("HghPric52Wk", bhav_df.get("52WkHgh", 0)), errors="coerce")
-    bhav_df["Volume"] = pd.to_numeric(bhav_df["TtlTradgVol"], errors="coerce").fillna(0).astype(int)
-    bhav_df["Turnover_Cr"] = pd.to_numeric(bhav_df["TtlTrfVal"], errors="coerce").fillna(0.0) / 1e7
+    # Resolve UDiFF BhavCopy columns safely
+    col_id = find_col(bhav_df, ["FinInstrmId", "SC_CODE"])
+    col_sym = find_col(bhav_df, ["TckrSymb", "SC_NAME"])
+    col_name = find_col(bhav_df, ["FinInstrmNm", "SC_NAME"])
+    col_cls = find_col(bhav_df, ["ClsPric", "CLOSE"])
+    col_prev = find_col(bhav_df, ["PrvsClsgPric", "PREVCLOSE"])
+    col_52wh = find_col(bhav_df, ["HghPric52Wk", "52WkHgh", "52W_HIGH"])
+    col_vol = find_col(bhav_df, ["TtlTradgVol", "NO_OF_SHRS"])
+    col_val = find_col(bhav_df, ["TtlTrfVal", "NET_TURNOV"])
+    col_srs = find_col(bhav_df, ["SctySrs", "SC_GROUP"])
 
-    if "SctySrs" in bhav_df.columns:
-        bhav_df = bhav_df[bhav_df["SctySrs"].isin(["A", "B", "T", "X", "XT"])].copy()
+    if not col_id or not col_cls or not col_val:
+        raise KeyError(f"Missing expected BhavCopy columns. Found: {list(bhav_df.columns)}")
 
-    # Pre-filter by Liquidity (>= 0.90 Cr) and 52W High Proximity (<= 5%) before querying yfinance
-    candidates = bhav_df[
-        (bhav_df["Turnover_Cr"] >= MIN_TURNOVER_CR) &
-        (bhav_df["CMP"] > 0) &
-        (bhav_df["52W_High"] > 0)
+    clean_bhav = pd.DataFrame()
+    clean_bhav["Scrip_Code"] = pd.to_numeric(bhav_df[col_id], errors="coerce").fillna(0).astype(int)
+    clean_bhav["Symbol"] = bhav_df[col_sym].fillna("").astype(str).str.strip() if col_sym else ""
+    clean_bhav["Company_Name"] = bhav_df[col_name].fillna(clean_bhav["Symbol"]).astype(str).str.strip() if col_name else clean_bhav["Symbol"]
+    clean_bhav["CMP"] = pd.to_numeric(bhav_df[col_cls], errors="coerce")
+    clean_bhav["Prev_Close"] = pd.to_numeric(bhav_df[col_prev], errors="coerce") if col_prev else clean_bhav["CMP"]
+    clean_bhav["Bhav_52WH"] = pd.to_numeric(bhav_df[col_52wh], errors="coerce").fillna(0.0) if col_52wh else 0.0
+    clean_bhav["Volume"] = pd.to_numeric(bhav_df[col_vol], errors="coerce").fillna(0).astype(int) if col_vol else 0
+    clean_bhav["Turnover_Cr"] = pd.to_numeric(bhav_df[col_val], errors="coerce").fillna(0.0) / 1e7
+
+    if col_srs:
+        srs_vals = bhav_df[col_srs].fillna("").astype(str).str.strip()
+        clean_bhav = clean_bhav[srs_vals.isin(["A", "B", "T", "X", "XT", "EQ"])].copy()
+
+    # Pre-filter by Liquidity (>= 0.90 Cr) and positive CMP
+    candidates = clean_bhav[
+        (clean_bhav["Turnover_Cr"] >= MIN_TURNOVER_CR) &
+        (clean_bhav["CMP"] > 0)
     ].copy()
 
-    candidates["%_Below_52WH"] = ((candidates["52W_High"] - candidates["CMP"]) / candidates["52W_High"] * 100.0).round(2)
-    candidates = candidates[
-        (candidates["%_Below_52WH"] >= 0.0) &
-        (candidates["%_Below_52WH"] <= MAX_PCT_BELOW_52WH)
-    ].copy()
+    # If BhavCopy includes a valid 52W High column, pre-filter <= 5% below 52WH right away
+    if (candidates["Bhav_52WH"] > 0).any():
+        pct_diff = (candidates["Bhav_52WH"] - candidates["CMP"]) / candidates["Bhav_52WH"] * 100.0
+        candidates = candidates[(candidates["Bhav_52WH"] > 0) & (pct_diff >= -0.05) & (pct_diff <= MAX_PCT_BELOW_52WH)].copy()
 
     # Initial name/symbol junk scrub
     candidates = candidates[
         candidates.apply(lambda r: is_clean_operating_equity(r["Symbol"], r["Company_Name"]), axis=1)
     ].copy()
 
-    candidates["1D_%"] = ((candidates["CMP"] - candidates["Prev_Close"]) / candidates["Prev_Close"] * 100.0).round(2)
-    candidates["52WH_Status"] = np.where(candidates["%_Below_52WH"] <= 0.05, "YES", "NEAR")
+    if candidates.empty:
+        print(f"No liquid candidates found on {trade_date}.")
+        return
+
+    candidates["1D_%"] = np.where(
+        candidates["Prev_Close"] > 0,
+        ((candidates["CMP"] - candidates["Prev_Close"]) / candidates["Prev_Close"] * 100.0).round(2),
+        0.0
+    )
     candidates["Turnover_Cr"] = candidates["Turnover_Cr"].round(2)
 
     # Fetch Market Cap & Industry via yfinance and enforce 500 Cr <= MCap <= 30,000 Cr
@@ -230,7 +276,7 @@ def main():
 
     filtered_df = pd.DataFrame(valid_candidates)
 
-    # Batch download 45-day OHLCV history for DarvaX metrics
+    # Batch download 1-year OHLCV history for 52WH verification + DarvaX metrics
     hist_data = {}
     if not filtered_df.empty:
         tickers = [f"{sym}.BO" for sym in filtered_df["Symbol"].unique()]
@@ -247,7 +293,7 @@ def main():
     enriched_rows = []
     for _, row in filtered_df.iterrows():
         metrics = compute_darvax_metrics(
-            row["CMP"], row["Prev_Close"], row["Volume"], hist_data.get(row["Symbol"])
+            row["CMP"], row["Prev_Close"], row["Volume"], row["Bhav_52WH"], hist_data.get(row["Symbol"])
         )
         if metrics is None:
             continue
@@ -260,13 +306,20 @@ def main():
             "Industry": row["Industry"],
             "CMP": round(row["CMP"], 2),
             "1D_%": row["1D_%"],
-            "52W_High": round(row["52W_High"], 2),
-            "%_Below_52WH": row["%_Below_52WH"],
-            "52WH_Status": row["52WH_Status"],
+            "52W_High": metrics["52W_High"],
+            "%_Below_52WH": metrics["%_Below_52WH"],
+            "52WH_Status": metrics["52WH_Status"],
             "Market_Cap_Cr": row["Market_Cap_Cr"],
             "Turnover_Cr": row["Turnover_Cr"],
             "Volume": row["Volume"],
-            **metrics,
+            "Runup_20D_%": metrics["Runup_20D_%"],
+            "Box_Width_10D_%": metrics["Box_Width_10D_%"],
+            "Box_Ceiling": metrics["Box_Ceiling"],
+            "Box_Floor": metrics["Box_Floor"],
+            "Vol_DryUp_Ratio": metrics["Vol_DryUp_Ratio"],
+            "Vol_Surge_Ratio": metrics["Vol_Surge_Ratio"],
+            "Inside_Bar": metrics["Inside_Bar"],
+            "Pattern_Stage": metrics["Pattern_Stage"],
         }
         enriched_rows.append(rec)
 
