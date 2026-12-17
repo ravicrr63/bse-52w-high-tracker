@@ -2,14 +2,13 @@
 
 - **Trade Date:** 2026-12-17
 - **Universe Filter:** Operating Equities | Market Cap Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs 0.90 Cr | <= 5% from 52WH
-- **Clean Near-52W-High Equities (Section 2):** 62
-- **Active DarvaX Pattern Setups (Section 1):** 27
+- **Clean Near-52W-High Equities (Section 2):** 61
+- **Active DarvaX Pattern Setups (Section 1):** 26
 
 ## 1. Active DarvaX Pattern Setups (Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs 0.90 Cr)
 
 | Date | Scrip_Code | Symbol | Company_Name | Industry | CMP | 1D_% | 52W_High | %_Below_52WH | 52WH_Status | Market_Cap_Cr | Turnover_Cr | Volume | Runup_20D_% | Box_Width_10D_% | Box_Ceiling | Box_Floor | Vol_DryUp_Ratio | Vol_Surge_Ratio | Inside_Bar | Pattern_Stage |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-17 | 540073 | BLS | BLS International Services Ltd | Specialty Business Services | 280.45 | 12.56 | 288.8 | 2.89 | NEAR | 11542.32 | 43.96 | 1641778 | 23.82 | 15.04 | 259.0 | 220.05 | 1.51 | 7.5 | NO | STAGE_4_BREAKOUT |
 | 2026-12-17 | 544046 | INOXINDIA | INOX India Limited | Specialty Industrial Machinery | 2681.25 | 12.31 | 2720.0 | 1.42 | NEAR | 24390.34 | 71.36 | 269649 | 26.04 | 7.39 | 2408.0 | 2230.0 | 4.36 | 16.95 | NO | STAGE_4_BREAKOUT |
 | 2026-12-17 | 517449 | MAGNAELQ | MAGNA ELECTRO CASTINGS LTD. | Metal Fabrication | 1572.6 | 4.42 | 1600.0 | 1.71 | NEAR | 665.54 | 0.92 | 5899 | 12.96 | 14.1 | 1524.95 | 1310.0 | 1.29 | 4.13 | NO | STAGE_4_BREAKOUT |
 | 2026-12-17 | 544723 | SEDEMAC | SEDEMAC MECHATRONICS LIMITED | Auto Parts | 3595.3 | 3.46 | 3687.15 | 2.49 | NEAR | 15901.47 | 30.65 | 86936 | 21.38 | 7.52 | 3525.65 | 3260.35 | 8.45 | 3.48 | NO | STAGE_4_BREAKOUT |
@@ -29,19 +28,18 @@
 | 2026-12-17 | 532762 | ACE | ACTION CONSTRUCTION EQUIPMENT | Farm & Heavy Construction Machinery | 1342.25 | 1.61 | 1366.4 | 1.77 | NEAR | 15977.64 | 30.91 | 234721 | 12.89 | 4.9 | 1360.0 | 1293.35 | 3.82 | 12.68 | NO | STAGE_3_RETEST |
 | 2026-12-17 | 532689 | PVRINOX | PVR INOX LIMITED | Entertainment | 1740.05 | 1.1 | 1751.9 | 0.68 | NEAR | 16746.45 | 18.95 | 109726 | 1.46 | 5.26 | 1725.0 | 1634.3 | 7.62 | 0.92 | NO | STAGE_3_RETEST |
 | 2026-12-17 | 543428 | DATAPATTNS | Data Patterns (India) Limited | Aerospace & Defense | 5055.0 | 0.2 | 5149.9 | 1.84 | NEAR | 28299.9 | 59.99 | 118359 | 22.76 | 15.63 | 5077.0 | 4283.55 | 2.86 | 1.12 | NO | STAGE_3_RETEST |
+| 2026-12-17 | 500210 | INGERRAND | INGERSOLL-RAND (INDIA) LTD. | Specialty Industrial Machinery | 4261.3 | 0.18 | 4305.8 | 1.03 | NEAR | 13452.07 | 2.85 | 6689 | 9.61 | 11.27 | 4276.85 | 3794.75 | 5.3 | 8.47 | NO | STAGE_3_RETEST |
 | 2026-12-17 | 544367 | QPOWER | QUALITY POWER ELECTRICAL EQUIP | Electrical Equipment & Parts | 1726.95 | 5.85 | 1786.8 | 3.35 | NEAR | 14224.65 | 6.15 | 36272 | 11.71 | 9.8 | 1786.8 | 1611.75 | 2.97 | 1.39 | NO | STAGE_2_COIL |
 | 2026-12-17 | 544864 | TECHNOCRAF | Technocraft Ventures Limited | Infrastructure Operations | 574.6 | 2.82 | 583.8 | 1.58 | NEAR | 2275.77 | 1.42 | 24901 | 21.53 | 6.82 | 583.8 | 544.0 | 6.33 | 0.77 | NO | STAGE_2_COIL |
 | 2026-12-17 | 501423 | SHAILY | SHAILY ENGINEERING PLASTICS LT | Specialty Chemicals | 3551.05 | 2.81 | 3693.2 | 3.85 | NEAR | 16333.6 | 3.64 | 10266 | 14.72 | 9.02 | 3693.2 | 3359.9 | 4.09 | 0.56 | NO | STAGE_2_COIL |
 | 2026-12-17 | 514162 | WELSPUNLIV | WELSPUN LIVING LIMITED | Textile Manufacturing | 292.1 | 2.13 | 302.8 | 3.53 | NEAR | 27499.61 | 4.89 | 169473 | 13.97 | 7.07 | 302.8 | 281.4 | 2.58 | 0.65 | NO | STAGE_2_COIL |
 | 2026-12-17 | 545005 | PARASHLTH | Paras Healthcare Limited | Medical Care Facilities | 927.25 | 0.32 | 972.0 | 4.6 | NEAR | 10032.96 | 1.12 | 12152 | 11.94 | 9.89 | 972.0 | 875.9 | 3.35 | 0.31 | NO | STAGE_2_COIL |
 | 2026-12-17 | 505242 | DYNAMATECH | DYNAMATIC TECHNOLOGIES LTD. | Auto Parts | 14588.5 | 0.25 | 14949.65 | 2.42 | NEAR | 9907.7 | 1.15 | 796 | 8.98 | 7.38 | 14920.45 | 13820.0 | 2.68 | 1.32 | NO | STAGE_2_COIL |
-| 2026-12-17 | 532493 | ASTRAMICRO | ASTRA MICROWAVE PRODUCTS LTD. | Communication Equipment | 1765.9 | 0.23 | 1829.1 | 3.46 | NEAR | 17121.97 | 3.48 | 19745 | 6.44 | 8.97 | 1829.1 | 1665.0 | 1.11 | 0.69 | YES | STAGE_2_COIL |
 
 ## 2. All Clean Near-52W-High Operating Equities (Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs 0.90 Cr)
 
 | Date | Scrip_Code | Symbol | Company_Name | Industry | CMP | 1D_% | 52W_High | %_Below_52WH | 52WH_Status | Market_Cap_Cr | Turnover_Cr | Volume | Runup_20D_% | Box_Width_10D_% | Box_Ceiling | Box_Floor | Vol_DryUp_Ratio | Vol_Surge_Ratio | Inside_Bar | Pattern_Stage |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-17 | 540073 | BLS | BLS International Services Ltd | Specialty Business Services | 280.45 | 12.56 | 288.8 | 2.89 | NEAR | 11542.32 | 43.96 | 1641778 | 23.82 | 15.04 | 259.0 | 220.05 | 1.51 | 7.5 | NO | STAGE_4_BREAKOUT |
 | 2026-12-17 | 544046 | INOXINDIA | INOX India Limited | Specialty Industrial Machinery | 2681.25 | 12.31 | 2720.0 | 1.42 | NEAR | 24390.34 | 71.36 | 269649 | 26.04 | 7.39 | 2408.0 | 2230.0 | 4.36 | 16.95 | NO | STAGE_4_BREAKOUT |
 | 2026-12-17 | 517449 | MAGNAELQ | MAGNA ELECTRO CASTINGS LTD. | Metal Fabrication | 1572.6 | 4.42 | 1600.0 | 1.71 | NEAR | 665.54 | 0.92 | 5899 | 12.96 | 14.1 | 1524.95 | 1310.0 | 1.29 | 4.13 | NO | STAGE_4_BREAKOUT |
 | 2026-12-17 | 544723 | SEDEMAC | SEDEMAC MECHATRONICS LIMITED | Auto Parts | 3595.3 | 3.46 | 3687.15 | 2.49 | NEAR | 15901.47 | 30.65 | 86936 | 21.38 | 7.52 | 3525.65 | 3260.35 | 8.45 | 3.48 | NO | STAGE_4_BREAKOUT |
@@ -61,20 +59,20 @@
 | 2026-12-17 | 532762 | ACE | ACTION CONSTRUCTION EQUIPMENT | Farm & Heavy Construction Machinery | 1342.25 | 1.61 | 1366.4 | 1.77 | NEAR | 15977.64 | 30.91 | 234721 | 12.89 | 4.9 | 1360.0 | 1293.35 | 3.82 | 12.68 | NO | STAGE_3_RETEST |
 | 2026-12-17 | 532689 | PVRINOX | PVR INOX LIMITED | Entertainment | 1740.05 | 1.1 | 1751.9 | 0.68 | NEAR | 16746.45 | 18.95 | 109726 | 1.46 | 5.26 | 1725.0 | 1634.3 | 7.62 | 0.92 | NO | STAGE_3_RETEST |
 | 2026-12-17 | 543428 | DATAPATTNS | Data Patterns (India) Limited | Aerospace & Defense | 5055.0 | 0.2 | 5149.9 | 1.84 | NEAR | 28299.9 | 59.99 | 118359 | 22.76 | 15.63 | 5077.0 | 4283.55 | 2.86 | 1.12 | NO | STAGE_3_RETEST |
+| 2026-12-17 | 500210 | INGERRAND | INGERSOLL-RAND (INDIA) LTD. | Specialty Industrial Machinery | 4261.3 | 0.18 | 4305.8 | 1.03 | NEAR | 13452.07 | 2.85 | 6689 | 9.61 | 11.27 | 4276.85 | 3794.75 | 5.3 | 8.47 | NO | STAGE_3_RETEST |
 | 2026-12-17 | 544367 | QPOWER | QUALITY POWER ELECTRICAL EQUIP | Electrical Equipment & Parts | 1726.95 | 5.85 | 1786.8 | 3.35 | NEAR | 14224.65 | 6.15 | 36272 | 11.71 | 9.8 | 1786.8 | 1611.75 | 2.97 | 1.39 | NO | STAGE_2_COIL |
 | 2026-12-17 | 544864 | TECHNOCRAF | Technocraft Ventures Limited | Infrastructure Operations | 574.6 | 2.82 | 583.8 | 1.58 | NEAR | 2275.77 | 1.42 | 24901 | 21.53 | 6.82 | 583.8 | 544.0 | 6.33 | 0.77 | NO | STAGE_2_COIL |
 | 2026-12-17 | 501423 | SHAILY | SHAILY ENGINEERING PLASTICS LT | Specialty Chemicals | 3551.05 | 2.81 | 3693.2 | 3.85 | NEAR | 16333.6 | 3.64 | 10266 | 14.72 | 9.02 | 3693.2 | 3359.9 | 4.09 | 0.56 | NO | STAGE_2_COIL |
 | 2026-12-17 | 514162 | WELSPUNLIV | WELSPUN LIVING LIMITED | Textile Manufacturing | 292.1 | 2.13 | 302.8 | 3.53 | NEAR | 27499.61 | 4.89 | 169473 | 13.97 | 7.07 | 302.8 | 281.4 | 2.58 | 0.65 | NO | STAGE_2_COIL |
 | 2026-12-17 | 545005 | PARASHLTH | Paras Healthcare Limited | Medical Care Facilities | 927.25 | 0.32 | 972.0 | 4.6 | NEAR | 10032.96 | 1.12 | 12152 | 11.94 | 9.89 | 972.0 | 875.9 | 3.35 | 0.31 | NO | STAGE_2_COIL |
 | 2026-12-17 | 505242 | DYNAMATECH | DYNAMATIC TECHNOLOGIES LTD. | Auto Parts | 14588.5 | 0.25 | 14949.65 | 2.42 | NEAR | 9907.7 | 1.15 | 796 | 8.98 | 7.38 | 14920.45 | 13820.0 | 2.68 | 1.32 | NO | STAGE_2_COIL |
-| 2026-12-17 | 532493 | ASTRAMICRO | ASTRA MICROWAVE PRODUCTS LTD. | Communication Equipment | 1765.9 | 0.23 | 1829.1 | 3.46 | NEAR | 17121.97 | 3.48 | 19745 | 6.44 | 8.97 | 1829.1 | 1665.0 | 1.11 | 0.69 | YES | STAGE_2_COIL |
 | 2026-12-17 | 532932 | MANAKSIA | MANAKSIA LTD. | Metal Fabrication | 78.53 | 19.98 | 78.54 | 0.01 | YES | 514.64 | 3.06 | 392066 | 43.8 | 30.12 | 73.0 | 51.01 | 37.39 | 57.08 | NO | NONE |
 | 2026-12-17 | 544333 | SETL | STANDARD ENGINEERING TECHNOLOG | Specialty Industrial Machinery | 499.0 | 10.0 | 499.0 | 0.0 | YES | 9954.63 | 9.8 | 201033 | 35.89 | 19.12 | 477.15 | 385.9 | 1.77 | 2.8 | NO | NONE |
-| 2026-12-17 | 544322 | UNIMECH | Unimech Aerospace and Manufact | Aerospace & Defense | 1970.65 | 9.95 | 2025.85 | 2.72 | NEAR | 10031.0 | 10.77 | 55990 | 9.69 | 11.11 | 2002.5 | 1780.0 | 1.64 | 3.85 | NO | NONE |
+| 2026-12-17 | 544322 | UNIMECH | Unimech Aerospace and Manufact | Aerospace & Defense | 1970.65 | 9.95 | 2025.85 | 2.72 | NEAR | 10022.11 | 10.77 | 55990 | 9.69 | 11.11 | 2002.5 | 1780.0 | 1.64 | 3.85 | NO | NONE |
 | 2026-12-17 | 522215 | HLEGLAS | HLE GLASCOAT LIMITED | Specialty Industrial Machinery | 537.3 | 8.99 | 542.3 | 0.92 | NEAR | 3731.8 | 3.49 | 66728 | 27.76 | 23.59 | 509.45 | 389.25 | 2.85 | 3.6 | NO | NONE |
 | 2026-12-17 | 532799 | HUBTOWN | HUBTOWN LTD. | Real Estate - Development | 275.15 | 8.26 | 285.9 | 3.76 | NEAR | 4662.21 | 9.17 | 345910 | 61.9 | 14.62 | 258.5 | 220.7 | 3.17 | 1.26 | NO | NONE |
 | 2026-12-17 | 517467 | MARSONS | MARSONS LIMITED | Electrical Equipment & Parts | 204.0 | 6.36 | 211.8 | 3.68 | NEAR | 3510.84 | 6.7 | 327334 | 23.79 | 27.2 | 208.1 | 151.5 | 2.84 | 1.4 | NO | NONE |
-| 2026-12-17 | 512014 | SOBME | SOBHAGYA MERCHANTILE LTD. | Other Industrial Metals & Mining | 1949.75 | 5.0 | 2033.95 | 4.14 | NEAR | 2027.54 | 2.35 | 12070 | 27.87 | 17.15 | 2029.0 | 1681.0 | 2.27 | 7.62 | NO | NONE |
+| 2026-12-17 | 512014 | SOBME | SOBHAGYA MERCHANTILE LTD. | Other Industrial Metals & Mining | 1949.75 | 5.0 | 2033.95 | 4.14 | NEAR | 1900.71 | 2.35 | 12070 | 27.87 | 17.15 | 2029.0 | 1681.0 | 2.27 | 7.62 | NO | NONE |
 | 2026-12-17 | 539678 | QUICKHEAL | Quick Heal Technologies Limite | Software - Application | 318.4 | 5.0 | 318.4 | 0.0 | YES | 1728.2 | 43.47 | 1373687 | 112.2 | 53.49 | 306.2 | 142.4 | 0.55 | 1.2 | NO | NONE |
 | 2026-12-17 | 517172 | PERVASIVE | Pervasive Commodities Limited | Farm Products | 42.97 | 4.98 | 42.97 | 0.0 | YES | 3871.39 | 4.85 | 1128748 | 164.11 | 35.43 | 40.93 | 26.43 | 0.54 | 1.04 | NO | NONE |
 | 2026-12-17 | 543748 | AARTIPHARM | Aarti Pharmalabs Limited | Drug Manufacturers - Specialty & Generic | 1190.55 | 4.57 | 1232.85 | 3.43 | NEAR | 10795.89 | 4.21 | 36043 | 17.7 | 15.03 | 1232.85 | 1047.5 | 1.15 | 0.67 | NO | NONE |
