@@ -15,7 +15,7 @@ OUTPUT_MD = "bse_52w_high_near.md"
 MIN_MCAP_CR = 500.0
 MAX_MCAP_CR = 30000.0
 MIN_TURNOVER_CR = 0.90
-MAX_PCT_BELOW_52WH = 5.0
+MAX_PCT_BELOW_52WH = 8.0
 
 JUNK_KEYWORDS = (
     "ETF", "BEES", "NIFTY", "SENSEX", "GOLD", "SILVER", "LIQUID",
@@ -91,6 +91,8 @@ def normalize_bhavcopy(df: pd.DataFrame) -> pd.DataFrame:
             col_map[c] = "Volume"
         elif cu in ("TTLTRFVAL", "NET_TURNOV"):
             col_map[c] = "Turnover_Raw"
+        elif cu in ("52WKHIGH", "YRHIGH", "HGH52WK"):
+            col_map[c] = "BSE_52W_High"
 
     df = df.rename(columns=col_map).copy()
     if "Company_Name" not in df.columns:
@@ -104,7 +106,7 @@ def normalize_bhavcopy(df: pd.DataFrame) -> pd.DataFrame:
     df["Symbol"] = df["Symbol"].astype(str).str.strip()
     df["Company_Name"] = df["Company_Name"].astype(str).str.strip()
 
-    for col in ["CMP", "Prev_Close", "Day_High", "Day_Low", "Volume", "Turnover_Raw"]:
+    for col in ["CMP", "Prev_Close", "Day_High", "Day_Low", "Volume", "Turnover_Raw", "BSE_52W_High"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
 
@@ -130,26 +132,49 @@ def normalize_bhavcopy(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def fetch_yf_meta(symbol: str):
-    ticker = f"{symbol}.BO"
+    for suffix in (".NS", ".BO"):
+        ticker = f"{symbol}{suffix}"
+        try:
+            tk = yf.Ticker(ticker)
+            info = tk.fast_info
+            mcap = getattr(info, "market_cap", None)
+            full_info = tk.info
+            if mcap is None:
+                mcap = full_info.get("marketCap")
+            industry = full_info.get("industry", "Unknown")
+            if mcap:
+                mcap_cr = round(float(mcap) / 1e7, 2)
+                return symbol, mcap_cr, industry or "Unknown"
+        except Exception:
+            continue
+    return symbol, None, "Unknown"
+
+
+def extract_ticker_hist(bulk_df: pd.DataFrame, ticker: str) -> pd.DataFrame:
+    if bulk_df is None or bulk_df.empty:
+        return pd.DataFrame()
     try:
-        tk = yf.Ticker(ticker)
-        info = tk.fast_info
-        mcap = getattr(info, "market_cap", None)
-        full_info = tk.info
-        if mcap is None:
-            mcap = full_info.get("marketCap")
-        industry = full_info.get("industry", "Unknown")
-        mcap_cr = round(float(mcap) / 1e7, 2) if mcap else None
-        return symbol, mcap_cr, industry or "Unknown"
+        if isinstance(bulk_df.columns, pd.MultiIndex):
+            if ticker in bulk_df.columns.get_level_values(0):
+                sub = bulk_df[ticker].dropna(how="all")
+                return sub if not sub.empty else pd.DataFrame()
+        elif "Close" in bulk_df.columns:
+            return bulk_df.dropna(how="all")
     except Exception:
-        return symbol, None, "Unknown"
+        pass
+    return pd.DataFrame()
 
 
-def compute_closing_darvax_metrics(hist_df: pd.DataFrame, current_close: float, current_vol: float):
+def compute_closing_darvax_metrics(
+    hist_df: pd.DataFrame,
+    current_close: float,
+    current_vol: float,
+    bse_52w_high: float = None,
+):
     """
     Computes DarvaX box boundaries, widths, and breakout stages strictly on daily
-    CLOSING prices (Close), preventing intraday wick spikes from masking tight
-    closing consolidations.
+    CLOSING prices (Close), preferring NSE (.NS) corporate-action-adjusted history
+    with BSE (.BO) fallback so rights/split stocks like RATNAVEER are never dropped.
     """
     if hist_df is None or hist_df.empty or "Close" not in hist_df.columns:
         return None
@@ -159,7 +184,12 @@ def compute_closing_darvax_metrics(hist_df: pd.DataFrame, current_close: float, 
     if len(closes) < 15:
         return None
 
-    high_52w = round(float(max(closes.max(), current_close)), 2)
+    hist_close_max = float(closes.max())
+    if bse_52w_high is not None and pd.notna(bse_52w_high) and bse_52w_high > 0:
+        high_52w = round(float(max(min(hist_close_max, bse_52w_high), current_close)), 2)
+    else:
+        high_52w = round(float(max(hist_close_max, current_close)), 2)
+
     pct_below_52wh = round(((high_52w - current_close) / high_52w) * 100.0, 2)
     if pct_below_52wh > MAX_PCT_BELOW_52WH:
         return None
@@ -263,8 +293,19 @@ def main():
     if df.empty:
         raise RuntimeError("No equities matched Market Cap Rs 500 Cr - Rs 30,000 Cr.")
 
-    bo_tickers = [f"{s}.BO" for s in df["Symbol"].tolist()]
-    hist_bulk = yf.download(
+    symbols = df["Symbol"].tolist()
+    ns_tickers = [f"{s}.NS" for s in symbols]
+    bo_tickers = [f"{s}.BO" for s in symbols]
+
+    hist_ns = yf.download(
+        tickers=ns_tickers,
+        period="1y",
+        interval="1d",
+        group_by="ticker",
+        threads=True,
+        progress=False,
+    )
+    hist_bo = yf.download(
         tickers=bo_tickers,
         period="1y",
         interval="1d",
@@ -276,13 +317,19 @@ def main():
     records = []
     for _, row in df.iterrows():
         sym = row["Symbol"]
-        tkr = f"{sym}.BO"
-        try:
-            sub_hist = hist_bulk[tkr] if isinstance(hist_bulk.columns, pd.MultiIndex) else hist_bulk
-        except Exception:
+        sub_hist = extract_ticker_hist(hist_ns, f"{sym}.NS")
+        if sub_hist.empty or len(sub_hist["Close"].dropna()) < 15:
+            sub_hist = extract_ticker_hist(hist_bo, f"{sym}.BO")
+        if sub_hist.empty:
             continue
 
-        metrics = compute_closing_darvax_metrics(sub_hist, float(row["CMP"]), float(row["Volume"]))
+        bse_52w = row["BSE_52W_High"] if "BSE_52W_High" in row and pd.notna(row["BSE_52W_High"]) else None
+        metrics = compute_closing_darvax_metrics(
+            sub_hist,
+            float(row["CMP"]),
+            float(row["Volume"]),
+            bse_52w_high=bse_52w,
+        )
         if not metrics:
             continue
 
@@ -313,7 +360,7 @@ def main():
 
     out_df = pd.DataFrame(records)
     if out_df.empty:
-        raise RuntimeError("No stocks within 5% of 52W High found today.")
+        raise RuntimeError("No stocks within 8% of 52W High found today.")
 
     stage_order = {"STAGE_4_BREAKOUT": 1, "STAGE_3_RETEST": 2, "STAGE_2_COIL": 3, "NONE": 4}
     out_df["_rank"] = out_df["Pattern_Stage"].map(stage_order).fillna(4)
@@ -324,7 +371,7 @@ def main():
     md_output = (
         f"# BSE 52-Week High & Closing-Price DarvaX Tracker ({trade_date})\n\n"
         f"- **Trade Date:** {trade_date}\n"
-        f"- **Box Basis:** Daily Closing Price (`Close`) — Intraday Wicks Excluded\n"
+        f"- **Box Basis:** Daily Closing Price (`Close` — NSE Adjusted History with BSE Fallback, Intraday Wicks Excluded)\n"
         f"- **Universe Filter:** Operating Equities | Market Cap Rs {int(MIN_MCAP_CR)} Cr – Rs {int(MAX_MCAP_CR):,} Cr | Turnover >= Rs {MIN_TURNOVER_CR:.2f} Cr | <= {int(MAX_PCT_BELOW_52WH)}% from 52WH\n"
         f"- **Clean Near-52W-High Equities (Section 2):** {len(out_df)}\n"
         f"- **Active Closing-Price DarvaX Setups (Section 1):** {len(sec1_df)}\n\n"
