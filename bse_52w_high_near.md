@@ -1,68 +1,60 @@
-# BSE 52-Week High & Closing-Price DarvaX Tracker (2026-12-24)
+# BSE 52-Week High & Closing-Price DarvaX Tracker (2026-12-28)
 
-- **Trade Date:** 2026-12-24
+- **Trade Date:** 2026-12-28
 - **Box Basis:** Daily Closing Price (`Close` — NSE Adjusted History with BSE Fallback, Intraday Wicks Excluded)
 - **Universe Filter:** Operating Equities | Market Cap Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs 0.90 Cr | <= 8% from 52WH
-- **Clean Near-52W-High Equities (Section 2):** 30
-- **Active Closing-Price DarvaX Setups (Section 1):** 21
+- **Clean Near-52W-High Equities (Section 2):** 26
+- **Active Closing-Price DarvaX Setups (Section 1):** 17
 
 ## 1. Active Closing-Price DarvaX Pattern Setups (Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs 0.90 Cr)
 
 | Date | Scrip_Code | Symbol | Company_Name | Industry | CMP | 1D_% | 52W_High | %_Below_52WH | 52WH_Status | Market_Cap_Cr | Turnover_Cr | Volume | Runup_20D_% | Box_Width_10D_% | Close_Width_5D_% | Box_Ceiling | Box_Floor | Vol_DryUp_Ratio | Vol_Surge_Ratio | Inside_Bar | Pattern_Stage |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-24 | 526775 | VALIANT | VALIANT COMMUNICATIONS LTD. | Communication Equipment | 1713.5 | 10.94 | 1808.3 | 5.24 | NEAR | 2063.41 | 13.29 | 78841 | 17.94 | 5.05 | 12.27 | 1577.55 | 1497.9 | 2.89 | 6.83 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 526582 | TPLPLASTEH | TPL PLASTECH LTD. | Packaging & Containers | 83.89 | 7.92 | 88.21 | 4.9 | NEAR | 653.35 | 1.0 | 117598 | 13.2 | 8.5 | 9.29 | 83.17 | 76.1 | 2.43 | 11.63 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 532856 | TIMETECHNO | TIME TECHNOPLAST LTD. | Packaging & Containers | 204.2 | 3.05 | 214.61 | 4.85 | NEAR | 10083.98 | 5.64 | 276399 | 2.36 | 4.98 | 3.28 | 202.0 | 191.95 | 1.62 | 2.14 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 532178 | ENGINERSIN | ENGINEERS INDIA LTD. | Engineering & Construction | 334.3 | 2.97 | 334.3 | 0.0 | YES | 18752.54 | 25.46 | 756763 | 14.9 | 8.75 | 9.23 | 327.45 | 298.8 | 4.22 | 3.08 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 523301 | TCPLPACK | TCPL PACKAGING LTD. | Packaging & Containers | 4835.9 | 3.14 | 4835.9 | 0.0 | YES | 4391.43 | 1.78 | 3684 | 12.01 | 12.46 | 15.13 | 4688.45 | 4104.05 | 48.43 | 0.53 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 501423 | SHAILY | SHAILY ENGINEERING PLASTICS LT | Specialty Chemicals | 3869.8 | 0.4 | 3869.8 | 0.0 | YES | 17792.84 | 2.31 | 5982 | 14.71 | 10.39 | 1.73 | 3854.3 | 3454.0 | 6.74 | 0.2 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 530019 | JUBLPHARMA | JUBILANT PHARMOVA LIMITED | Drug Manufacturers - Specialty & Generic | 1174.85 | -0.75 | 1186.5 | 0.98 | NEAR | 18586.87 | 0.96 | 8110 | 25.08 | 9.98 | 1.7 | 1186.5 | 1068.05 | 5.09 | 0.25 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 505255 | GMMPFAUDLR | GMM PFAUDLER LTD. | Specialty Industrial Machinery | 1613.1 | -0.85 | 1628.7 | 0.96 | NEAR | 7231.37 | 2.03 | 12489 | 29.14 | 9.69 | 3.82 | 1628.7 | 1470.9 | 3.33 | 0.04 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 524348 | AARTIDRUGS | AARTI DRUGS LTD. | Drug Manufacturers - Specialty & Generic | 539.15 | 1.14 | 549.95 | 1.96 | NEAR | 4924.02 | 6.16 | 114360 | 9.57 | 4.37 | 2.11 | 549.95 | 525.9 | 4.13 | 2.06 | NO | STAGE_2_COIL |
-| 2026-12-24 | 500252 | LMW | LMW Limited | Specialty Industrial Machinery | 18626.8 | 0.76 | 20039.55 | 7.05 | NEAR | 19901.36 | 1.61 | 848 | 9.67 | 5.29 | 2.01 | 19272.4 | 18252.85 | 2.01 | 2.78 | NO | STAGE_2_COIL |
-| 2026-12-24 | 532375 | TIPSMUSIC | TIPS MUSIC LIMITED | Entertainment | 775.3 | 0.12 | 832.8 | 6.9 | NEAR | 9858.69 | 1.19 | 15456 | -0.24 | 7.36 | 5.38 | 791.85 | 733.6 | 108.7 | 0.02 | YES | STAGE_2_COIL |
-| 2026-12-24 | 526433 | ASMTEC | ASM TECHNOLOGIES LTD. | Information Technology Services | 6879.45 | -0.14 | 7435.75 | 7.48 | NEAR | 10778.43 | 4.21 | 6112 | 18.82 | 10.91 | 1.99 | 7358.0 | 6555.0 | 2.65 | 0.34 | YES | STAGE_2_COIL |
-| 2026-12-24 | 532762 | ACE | ACTION CONSTRUCTION EQUIPMENT | Farm & Heavy Construction Machinery | 1322.1 | -0.23 | 1379.7 | 4.17 | NEAR | 15750.87 | 1.04 | 7791 | 2.09 | 4.48 | 4.48 | 1379.7 | 1317.85 | 7.74 | 0.1 | NO | STAGE_2_COIL |
-| 2026-12-24 | 530117 | PRIVISCL | PRIVI SPECIALITY CHEMICALS LIM | Specialty Chemicals | 4118.4 | -0.68 | 4181.8 | 1.52 | NEAR | 16080.16 | 1.17 | 2816 | 12.88 | 7.35 | 4.71 | 4181.8 | 3874.55 | 4.41 | 0.54 | NO | STAGE_2_COIL |
-| 2026-12-24 | 522163 | DIACABS | DIAMOND POWER INFRASTRUCTURE L | Specialty Industrial Machinery | 397.9 | -0.75 | 418.2 | 4.85 | NEAR | 23797.25 | 1.62 | 40734 | 13.15 | 6.07 | 6.04 | 418.2 | 392.8 | 2.89 | 0.2 | YES | STAGE_2_COIL |
-| 2026-12-24 | 539730 | FREDUN | Fredun Pharmaceuticals Limited | Drug Manufacturers - Specialty & Generic | 1701.0 | -2.01 | 1790.4 | 4.99 | NEAR | 2958.43 | 4.28 | 25110 | -2.32 | 3.05 | 4.13 | 1790.4 | 1735.85 | 2.41 | 4.33 | NO | STAGE_2_COIL |
-| 2026-12-24 | 515030 | ASAHIINDIA | ASAHI INDIA GLASS LTD. | Auto Parts | 1142.9 | -2.32 | 1238.5 | 7.72 | NEAR | 29138.18 | 1.07 | 9373 | -3.82 | 4.61 | 3.43 | 1224.75 | 1168.3 | 2.0 | 1.21 | NO | STAGE_2_COIL |
-| 2026-12-24 | 532175 | CYIENT | CYIENT LIMITED | Conglomerates | 1474.45 | -3.19 | 1523.05 | 3.19 | NEAR | 15369.25 | 5.75 | 38819 | 28.37 | 7.4 | 3.88 | 1523.05 | 1410.4 | 2.04 | 1.0 | NO | STAGE_2_COIL |
-| 2026-12-24 | 532689 | PVRINOX | PVR INOX LIMITED | Entertainment | 1617.6 | -3.48 | 1739.0 | 6.98 | NEAR | 15567.98 | 4.33 | 26265 | -1.17 | 5.63 | 5.46 | 1739.0 | 1641.15 | 9.5 | 0.21 | NO | STAGE_2_COIL |
-| 2026-12-24 | 533339 | ZENTEC | ZEN TECHNOLOGIES LTD. | Aerospace & Defense | 1897.2 | -3.97 | 2041.0 | 7.05 | NEAR | 17052.53 | 6.48 | 33658 | 7.39 | 9.3 | 6.03 | 2041.0 | 1851.15 | 3.74 | 0.71 | NO | STAGE_2_COIL |
-| 2026-12-24 | 524632 | SHUKRAMED | SHUKRA MEDTECH LIMITED | Drug Manufacturers - Specialty & Generic | 102.46 | -5.0 | 110.34 | 7.14 | NEAR | 4550.46 | 17.7 | 1661501 | 13.86 | 9.62 | 9.62 | 110.34 | 99.73 | 4.13 | 1.96 | YES | STAGE_2_COIL |
+| 2026-12-28 | 526775 | VALIANT | VALIANT COMMUNICATIONS LTD. | Communication Equipment | 1781.45 | 3.97 | 1808.3 | 1.48 | NEAR | 2145.24 | 9.17 | 50665 | 17.2 | 12.58 | 15.62 | 1713.5 | 1497.9 | 4.57 | 2.77 | NO | STAGE_4_BREAKOUT |
+| 2026-12-28 | 535602 | SHARDAMOTR | SHARDA MOTOR INDUSTRIES LTD | Auto Parts | 1172.85 | 4.53 | 1175.0 | 0.18 | NEAR | 6733.93 | 1.46 | 12599 | 17.18 | 5.23 | 4.58 | 1175.0 | 1113.6 | 1.66 | 0.18 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 530549 | SHILPAMED | SHILPA MEDICARE LTD. | Drug Manufacturers - Specialty & Generic | 989.3 | 3.58 | 1072.45 | 7.75 | NEAR | 19341.09 | 5.16 | 52608 | 17.02 | 9.86 | 4.86 | 994.65 | 896.6 | 5.72 | 0.77 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 532178 | ENGINERSIN | ENGINEERS INDIA LTD. | Engineering & Construction | 341.0 | 2.0 | 341.0 | 0.0 | YES | 19174.08 | 12.57 | 372181 | 13.33 | 10.62 | 4.79 | 334.3 | 298.8 | 5.0 | 1.28 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 530117 | PRIVISCL | PRIVI SPECIALITY CHEMICALS LIM | Specialty Chemicals | 4178.0 | 1.45 | 4181.8 | 0.09 | YES | 16332.12 | 2.18 | 5269 | 14.16 | 7.35 | 1.52 | 4181.8 | 3874.55 | 4.39 | 1.01 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 532856 | TIMETECHNO | TIME TECHNOPLAST LTD. | Packaging & Containers | 205.9 | 0.83 | 214.56 | 4.04 | NEAR | 10170.37 | 3.19 | 154382 | 2.86 | 5.71 | 4.03 | 204.28 | 192.61 | 2.66 | 0.05 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 538962 | MINDACORP | Minda Corporation Limited | Auto Parts | 819.0 | 0.48 | 828.45 | 1.14 | NEAR | 19930.54 | 9.33 | 114228 | 15.17 | 12.67 | 0.61 | 828.45 | 723.45 | 4.63 | 2.0 | YES | STAGE_3_RETEST |
+| 2026-12-28 | 532493 | ASTRAMICRO | ASTRA MICROWAVE PRODUCTS LTD. | Communication Equipment | 1889.3 | -0.15 | 1892.5 | 0.17 | NEAR | 18321.35 | 8.56 | 45688 | 13.34 | 9.45 | 6.18 | 1892.5 | 1713.6 | 2.62 | 0.07 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 500150 | FOSECOIND | FOSECO INDIA LTD. | Chemicals | 6047.8 | -0.19 | 6309.25 | 4.14 | NEAR | 4583.42 | 1.6 | 2656 | 3.69 | 1.64 | 1.64 | 6059.5 | 5960.1 | 3.7 | 5.79 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 534920 | ISERA | iSERA LIFESCIENCES LIMITED | Information Technology Services | 212.8 | -0.98 | 214.9 | 0.98 | NEAR | 523.31 | 1.43 | 67056 | 47.88 | 10.26 | 0.98 | 214.9 | 192.85 | 1.0 | 4.02 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 532514 | IGL | INDRAPRASTHA GAS LTD. | Utilities - Regulated Gas | 148.1 | 1.58 | 154.85 | 4.36 | NEAR | 20745.22 | 1.56 | 104557 | 0.89 | 3.93 | 1.79 | 151.4 | 145.45 | 3.6 | 0.95 | NO | STAGE_2_COIL |
+| 2026-12-28 | 522163 | DIACABS | DIAMOND POWER INFRASTRUCTURE L | Specialty Industrial Machinery | 401.15 | 0.82 | 418.2 | 4.08 | NEAR | 24009.56 | 4.15 | 104732 | 11.45 | 6.07 | 6.04 | 418.2 | 392.8 | 3.37 | 0.76 | NO | STAGE_2_COIL |
+| 2026-12-28 | 524632 | SHUKRAMED | SHUKRA MEDTECH LIMITED | Drug Manufacturers - Specialty & Generic | 102.68 | 0.21 | 110.34 | 6.94 | NEAR | 4538.95 | 5.64 | 557520 | 14.1 | 9.62 | 9.62 | 110.34 | 99.73 | 4.42 | 0.61 | NO | STAGE_2_COIL |
+| 2026-12-28 | 532762 | ACE | ACTION CONSTRUCTION EQUIPMENT | Farm & Heavy Construction Machinery | 1322.85 | 0.06 | 1379.7 | 4.12 | NEAR | 15766.35 | 2.49 | 18750 | -0.19 | 4.48 | 0.55 | 1379.7 | 1317.85 | 9.53 | 0.25 | YES | STAGE_2_COIL |
+| 2026-12-28 | 524558 | NEULANDLAB | NEULAND LABORATORIES LTD. | Drug Manufacturers - Specialty & Generic | 23379.3 | -1.21 | 23973.7 | 2.48 | NEAR | 29996.28 | 2.05 | 871 | 9.08 | 7.78 | 4.69 | 23831.2 | 21977.1 | 5.97 | 0.09 | NO | STAGE_2_COIL |
+| 2026-12-28 | 501423 | SHAILY | SHAILY ENGINEERING PLASTICS LT | Specialty Chemicals | 3791.15 | -2.03 | 3868.3 | 1.99 | NEAR | 17431.77 | 2.77 | 7323 | 13.15 | 10.66 | 2.03 | 3868.3 | 3455.9 | 3.78 | 0.04 | NO | STAGE_2_COIL |
+| 2026-12-28 | 505242 | DYNAMATECH | DYNAMATIC TECHNOLOGIES LTD. | Auto Parts | 14379.15 | -2.53 | 15095.15 | 4.74 | NEAR | 9753.87 | 1.01 | 700 | 3.52 | 5.38 | 4.74 | 15095.15 | 14283.45 | 2.47 | 1.06 | NO | STAGE_2_COIL |
 
 ## 2. All Clean Near-52W-High Operating Equities (Rs 500 Cr – Rs 30,000 Cr | Turnover >= Rs 0.90 Cr)
 
 | Date | Scrip_Code | Symbol | Company_Name | Industry | CMP | 1D_% | 52W_High | %_Below_52WH | 52WH_Status | Market_Cap_Cr | Turnover_Cr | Volume | Runup_20D_% | Box_Width_10D_% | Close_Width_5D_% | Box_Ceiling | Box_Floor | Vol_DryUp_Ratio | Vol_Surge_Ratio | Inside_Bar | Pattern_Stage |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-24 | 526775 | VALIANT | VALIANT COMMUNICATIONS LTD. | Communication Equipment | 1713.5 | 10.94 | 1808.3 | 5.24 | NEAR | 2063.41 | 13.29 | 78841 | 17.94 | 5.05 | 12.27 | 1577.55 | 1497.9 | 2.89 | 6.83 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 526582 | TPLPLASTEH | TPL PLASTECH LTD. | Packaging & Containers | 83.89 | 7.92 | 88.21 | 4.9 | NEAR | 653.35 | 1.0 | 117598 | 13.2 | 8.5 | 9.29 | 83.17 | 76.1 | 2.43 | 11.63 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 532856 | TIMETECHNO | TIME TECHNOPLAST LTD. | Packaging & Containers | 204.2 | 3.05 | 214.61 | 4.85 | NEAR | 10083.98 | 5.64 | 276399 | 2.36 | 4.98 | 3.28 | 202.0 | 191.95 | 1.62 | 2.14 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 532178 | ENGINERSIN | ENGINEERS INDIA LTD. | Engineering & Construction | 334.3 | 2.97 | 334.3 | 0.0 | YES | 18752.54 | 25.46 | 756763 | 14.9 | 8.75 | 9.23 | 327.45 | 298.8 | 4.22 | 3.08 | NO | STAGE_4_BREAKOUT |
-| 2026-12-24 | 523301 | TCPLPACK | TCPL PACKAGING LTD. | Packaging & Containers | 4835.9 | 3.14 | 4835.9 | 0.0 | YES | 4391.43 | 1.78 | 3684 | 12.01 | 12.46 | 15.13 | 4688.45 | 4104.05 | 48.43 | 0.53 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 501423 | SHAILY | SHAILY ENGINEERING PLASTICS LT | Specialty Chemicals | 3869.8 | 0.4 | 3869.8 | 0.0 | YES | 17792.84 | 2.31 | 5982 | 14.71 | 10.39 | 1.73 | 3854.3 | 3454.0 | 6.74 | 0.2 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 530019 | JUBLPHARMA | JUBILANT PHARMOVA LIMITED | Drug Manufacturers - Specialty & Generic | 1174.85 | -0.75 | 1186.5 | 0.98 | NEAR | 18586.87 | 0.96 | 8110 | 25.08 | 9.98 | 1.7 | 1186.5 | 1068.05 | 5.09 | 0.25 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 505255 | GMMPFAUDLR | GMM PFAUDLER LTD. | Specialty Industrial Machinery | 1613.1 | -0.85 | 1628.7 | 0.96 | NEAR | 7231.37 | 2.03 | 12489 | 29.14 | 9.69 | 3.82 | 1628.7 | 1470.9 | 3.33 | 0.04 | NO | STAGE_3_RETEST |
-| 2026-12-24 | 524348 | AARTIDRUGS | AARTI DRUGS LTD. | Drug Manufacturers - Specialty & Generic | 539.15 | 1.14 | 549.95 | 1.96 | NEAR | 4924.02 | 6.16 | 114360 | 9.57 | 4.37 | 2.11 | 549.95 | 525.9 | 4.13 | 2.06 | NO | STAGE_2_COIL |
-| 2026-12-24 | 500252 | LMW | LMW Limited | Specialty Industrial Machinery | 18626.8 | 0.76 | 20039.55 | 7.05 | NEAR | 19901.36 | 1.61 | 848 | 9.67 | 5.29 | 2.01 | 19272.4 | 18252.85 | 2.01 | 2.78 | NO | STAGE_2_COIL |
-| 2026-12-24 | 532375 | TIPSMUSIC | TIPS MUSIC LIMITED | Entertainment | 775.3 | 0.12 | 832.8 | 6.9 | NEAR | 9858.69 | 1.19 | 15456 | -0.24 | 7.36 | 5.38 | 791.85 | 733.6 | 108.7 | 0.02 | YES | STAGE_2_COIL |
-| 2026-12-24 | 526433 | ASMTEC | ASM TECHNOLOGIES LTD. | Information Technology Services | 6879.45 | -0.14 | 7435.75 | 7.48 | NEAR | 10778.43 | 4.21 | 6112 | 18.82 | 10.91 | 1.99 | 7358.0 | 6555.0 | 2.65 | 0.34 | YES | STAGE_2_COIL |
-| 2026-12-24 | 532762 | ACE | ACTION CONSTRUCTION EQUIPMENT | Farm & Heavy Construction Machinery | 1322.1 | -0.23 | 1379.7 | 4.17 | NEAR | 15750.87 | 1.04 | 7791 | 2.09 | 4.48 | 4.48 | 1379.7 | 1317.85 | 7.74 | 0.1 | NO | STAGE_2_COIL |
-| 2026-12-24 | 530117 | PRIVISCL | PRIVI SPECIALITY CHEMICALS LIM | Specialty Chemicals | 4118.4 | -0.68 | 4181.8 | 1.52 | NEAR | 16080.16 | 1.17 | 2816 | 12.88 | 7.35 | 4.71 | 4181.8 | 3874.55 | 4.41 | 0.54 | NO | STAGE_2_COIL |
-| 2026-12-24 | 522163 | DIACABS | DIAMOND POWER INFRASTRUCTURE L | Specialty Industrial Machinery | 397.9 | -0.75 | 418.2 | 4.85 | NEAR | 23797.25 | 1.62 | 40734 | 13.15 | 6.07 | 6.04 | 418.2 | 392.8 | 2.89 | 0.2 | YES | STAGE_2_COIL |
-| 2026-12-24 | 539730 | FREDUN | Fredun Pharmaceuticals Limited | Drug Manufacturers - Specialty & Generic | 1701.0 | -2.01 | 1790.4 | 4.99 | NEAR | 2958.43 | 4.28 | 25110 | -2.32 | 3.05 | 4.13 | 1790.4 | 1735.85 | 2.41 | 4.33 | NO | STAGE_2_COIL |
-| 2026-12-24 | 515030 | ASAHIINDIA | ASAHI INDIA GLASS LTD. | Auto Parts | 1142.9 | -2.32 | 1238.5 | 7.72 | NEAR | 29138.18 | 1.07 | 9373 | -3.82 | 4.61 | 3.43 | 1224.75 | 1168.3 | 2.0 | 1.21 | NO | STAGE_2_COIL |
-| 2026-12-24 | 532175 | CYIENT | CYIENT LIMITED | Conglomerates | 1474.45 | -3.19 | 1523.05 | 3.19 | NEAR | 15369.25 | 5.75 | 38819 | 28.37 | 7.4 | 3.88 | 1523.05 | 1410.4 | 2.04 | 1.0 | NO | STAGE_2_COIL |
-| 2026-12-24 | 532689 | PVRINOX | PVR INOX LIMITED | Entertainment | 1617.6 | -3.48 | 1739.0 | 6.98 | NEAR | 15567.98 | 4.33 | 26265 | -1.17 | 5.63 | 5.46 | 1739.0 | 1641.15 | 9.5 | 0.21 | NO | STAGE_2_COIL |
-| 2026-12-24 | 533339 | ZENTEC | ZEN TECHNOLOGIES LTD. | Aerospace & Defense | 1897.2 | -3.97 | 2041.0 | 7.05 | NEAR | 17052.53 | 6.48 | 33658 | 7.39 | 9.3 | 6.03 | 2041.0 | 1851.15 | 3.74 | 0.71 | NO | STAGE_2_COIL |
-| 2026-12-24 | 524632 | SHUKRAMED | SHUKRA MEDTECH LIMITED | Drug Manufacturers - Specialty & Generic | 102.46 | -5.0 | 110.34 | 7.14 | NEAR | 4550.46 | 17.7 | 1661501 | 13.86 | 9.62 | 9.62 | 110.34 | 99.73 | 4.13 | 1.96 | YES | STAGE_2_COIL |
-| 2026-12-24 | 516082 | NRAIL | N.R.AGARWAL INDUSTRIES LTD. | Paper & Paper Products | 735.95 | 6.31 | 773.7 | 4.88 | NEAR | 1251.24 | 3.03 | 38836 | 27.51 | 16.76 | 11.19 | 692.3 | 576.25 | 264.66 | 13.34 | NO | NONE |
-| 2026-12-24 | 523862 | GRANDOAK | GRAND OAK CANYONS DISTILLERY L | Mortgage Finance | 73.82 | 4.86 | 73.82 | 0.0 | YES | 3732.33 | 0.92 | 126027 | 157.57 | 58.01 | 24.75 | 70.4 | 29.56 | 4782.51 | 1.2 | NO | NONE |
-| 2026-12-24 | 532808 | PGIL | PEARL GLOBAL INDUSTRIES LIMITE | Apparel Manufacturing | 1728.5 | 0.18 | 1763.1 | 1.96 | NEAR | 16001.89 | 1.13 | 6565 | 21.43 | 12.35 | 4.35 | 1763.1 | 1545.4 | 2.55 | 0.4 | NO | NONE |
-| 2026-12-24 | 538962 | MINDACORP | Minda Corporation Limited | Auto Parts | 815.1 | -0.01 | 828.45 | 1.61 | NEAR | 19827.26 | 1.32 | 16304 | 14.91 | 14.36 | 1.64 | 828.45 | 709.5 | 4.68 | 0.28 | NO | NONE |
-| 2026-12-24 | 531768 | POLYMED | POLY MEDICURE LTD. | Medical Instruments & Supplies | 1972.3 | -1.26 | 1997.4 | 1.26 | NEAR | 19971.25 | 3.36 | 16971 | 20.7 | 22.62 | 8.16 | 1997.4 | 1545.65 | 9.97 | 0.31 | NO | NONE |
-| 2026-12-24 | 533573 | APLLTD | ALEMBIC PHARMACEUTICALS LTD. | Drug Manufacturers - Specialty & Generic | 1175.4 | -1.94 | 1198.6 | 1.94 | NEAR | 23115.82 | 1.96 | 16547 | 15.33 | 15.65 | 6.61 | 1198.6 | 1011.0 | 4.62 | 0.24 | NO | NONE |
-| 2026-12-24 | 517544 | CENTUM | CENTUM ELECTRONICS LTD. | Electronic Components | 5343.9 | -2.03 | 5454.85 | 2.03 | NEAR | 7876.7 | 1.65 | 3068 | 39.32 | 21.09 | 4.31 | 5454.85 | 4304.2 | 3.83 | 0.19 | NO | NONE |
-| 2026-12-24 | 524470 | SYNCOMF | SYNCOM FORMULATIONS (INDIA) LT | Drug Manufacturers - Specialty & Generic | 30.34 | -2.88 | 31.24 | 2.88 | NEAR | 2850.08 | 2.31 | 752189 | 29.49 | 12.74 | 6.56 | 31.24 | 27.26 | 1.42 | 0.55 | NO | NONE |
-| 2026-12-24 | 538668 | MIIL | Meghna Infracon Infrastructure | Real Estate - Development | 783.1 | -4.71 | 829.9 | 5.64 | NEAR | 1702.6 | 2.93 | 36891 | 23.17 | 11.53 | 5.64 | 829.9 | 734.2 | 1.55 | 1.08 | NO | NONE |
+| 2026-12-28 | 526775 | VALIANT | VALIANT COMMUNICATIONS LTD. | Communication Equipment | 1781.45 | 3.97 | 1808.3 | 1.48 | NEAR | 2145.24 | 9.17 | 50665 | 17.2 | 12.58 | 15.62 | 1713.5 | 1497.9 | 4.57 | 2.77 | NO | STAGE_4_BREAKOUT |
+| 2026-12-28 | 535602 | SHARDAMOTR | SHARDA MOTOR INDUSTRIES LTD | Auto Parts | 1172.85 | 4.53 | 1175.0 | 0.18 | NEAR | 6733.93 | 1.46 | 12599 | 17.18 | 5.23 | 4.58 | 1175.0 | 1113.6 | 1.66 | 0.18 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 530549 | SHILPAMED | SHILPA MEDICARE LTD. | Drug Manufacturers - Specialty & Generic | 989.3 | 3.58 | 1072.45 | 7.75 | NEAR | 19341.09 | 5.16 | 52608 | 17.02 | 9.86 | 4.86 | 994.65 | 896.6 | 5.72 | 0.77 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 532178 | ENGINERSIN | ENGINEERS INDIA LTD. | Engineering & Construction | 341.0 | 2.0 | 341.0 | 0.0 | YES | 19174.08 | 12.57 | 372181 | 13.33 | 10.62 | 4.79 | 334.3 | 298.8 | 5.0 | 1.28 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 530117 | PRIVISCL | PRIVI SPECIALITY CHEMICALS LIM | Specialty Chemicals | 4178.0 | 1.45 | 4181.8 | 0.09 | YES | 16332.12 | 2.18 | 5269 | 14.16 | 7.35 | 1.52 | 4181.8 | 3874.55 | 4.39 | 1.01 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 532856 | TIMETECHNO | TIME TECHNOPLAST LTD. | Packaging & Containers | 205.9 | 0.83 | 214.56 | 4.04 | NEAR | 10170.37 | 3.19 | 154382 | 2.86 | 5.71 | 4.03 | 204.28 | 192.61 | 2.66 | 0.05 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 538962 | MINDACORP | Minda Corporation Limited | Auto Parts | 819.0 | 0.48 | 828.45 | 1.14 | NEAR | 19930.54 | 9.33 | 114228 | 15.17 | 12.67 | 0.61 | 828.45 | 723.45 | 4.63 | 2.0 | YES | STAGE_3_RETEST |
+| 2026-12-28 | 532493 | ASTRAMICRO | ASTRA MICROWAVE PRODUCTS LTD. | Communication Equipment | 1889.3 | -0.15 | 1892.5 | 0.17 | NEAR | 18321.35 | 8.56 | 45688 | 13.34 | 9.45 | 6.18 | 1892.5 | 1713.6 | 2.62 | 0.07 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 500150 | FOSECOIND | FOSECO INDIA LTD. | Chemicals | 6047.8 | -0.19 | 6309.25 | 4.14 | NEAR | 4583.42 | 1.6 | 2656 | 3.69 | 1.64 | 1.64 | 6059.5 | 5960.1 | 3.7 | 5.79 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 534920 | ISERA | iSERA LIFESCIENCES LIMITED | Information Technology Services | 212.8 | -0.98 | 214.9 | 0.98 | NEAR | 523.31 | 1.43 | 67056 | 47.88 | 10.26 | 0.98 | 214.9 | 192.85 | 1.0 | 4.02 | NO | STAGE_3_RETEST |
+| 2026-12-28 | 532514 | IGL | INDRAPRASTHA GAS LTD. | Utilities - Regulated Gas | 148.1 | 1.58 | 154.85 | 4.36 | NEAR | 20745.22 | 1.56 | 104557 | 0.89 | 3.93 | 1.79 | 151.4 | 145.45 | 3.6 | 0.95 | NO | STAGE_2_COIL |
+| 2026-12-28 | 522163 | DIACABS | DIAMOND POWER INFRASTRUCTURE L | Specialty Industrial Machinery | 401.15 | 0.82 | 418.2 | 4.08 | NEAR | 24009.56 | 4.15 | 104732 | 11.45 | 6.07 | 6.04 | 418.2 | 392.8 | 3.37 | 0.76 | NO | STAGE_2_COIL |
+| 2026-12-28 | 524632 | SHUKRAMED | SHUKRA MEDTECH LIMITED | Drug Manufacturers - Specialty & Generic | 102.68 | 0.21 | 110.34 | 6.94 | NEAR | 4538.95 | 5.64 | 557520 | 14.1 | 9.62 | 9.62 | 110.34 | 99.73 | 4.42 | 0.61 | NO | STAGE_2_COIL |
+| 2026-12-28 | 532762 | ACE | ACTION CONSTRUCTION EQUIPMENT | Farm & Heavy Construction Machinery | 1322.85 | 0.06 | 1379.7 | 4.12 | NEAR | 15766.35 | 2.49 | 18750 | -0.19 | 4.48 | 0.55 | 1379.7 | 1317.85 | 9.53 | 0.25 | YES | STAGE_2_COIL |
+| 2026-12-28 | 524558 | NEULANDLAB | NEULAND LABORATORIES LTD. | Drug Manufacturers - Specialty & Generic | 23379.3 | -1.21 | 23973.7 | 2.48 | NEAR | 29996.28 | 2.05 | 871 | 9.08 | 7.78 | 4.69 | 23831.2 | 21977.1 | 5.97 | 0.09 | NO | STAGE_2_COIL |
+| 2026-12-28 | 501423 | SHAILY | SHAILY ENGINEERING PLASTICS LT | Specialty Chemicals | 3791.15 | -2.03 | 3868.3 | 1.99 | NEAR | 17431.77 | 2.77 | 7323 | 13.15 | 10.66 | 2.03 | 3868.3 | 3455.9 | 3.78 | 0.04 | NO | STAGE_2_COIL |
+| 2026-12-28 | 505242 | DYNAMATECH | DYNAMATIC TECHNOLOGIES LTD. | Auto Parts | 14379.15 | -2.53 | 15095.15 | 4.74 | NEAR | 9753.87 | 1.01 | 700 | 3.52 | 5.38 | 4.74 | 15095.15 | 14283.45 | 2.47 | 1.06 | NO | STAGE_2_COIL |
+| 2026-12-28 | 512014 | SOBME | SOBHAGYA MERCHANTILE LTD. | Other Industrial Metals & Mining | 237.65 | 4.99 | 237.65 | 0.0 | YES | 2718.45 | 1.78 | 74763 | 55.61 | 32.35 | 17.69 | 226.35 | 153.12 | 195.07 | 1.87 | NO | NONE |
+| 2026-12-28 | 539872 | BAJAJHCARE | Bajaj Healthcare Limited | Drug Manufacturers - Specialty & Generic | 485.4 | 2.88 | 485.4 | 0.0 | YES | 1634.73 | 1.62 | 33647 | 38.59 | 28.5 | 5.54 | 478.0 | 341.75 | 43.17 | 0.18 | NO | NONE |
+| 2026-12-28 | 505160 | TALBROAUTO | TALBROS AUTOMOTIVE COMPONENTS | Auto Parts | 440.1 | 2.43 | 475.25 | 7.4 | NEAR | 2722.83 | 1.15 | 26200 | 15.21 | 13.7 | 13.7 | 449.95 | 388.3 | 12.64 | 0.49 | NO | NONE |
+| 2026-12-28 | 531768 | POLYMED | POLY MEDICURE LTD. | Medical Instruments & Supplies | 1986.1 | 0.7 | 1997.4 | 0.57 | NEAR | 20117.21 | 2.14 | 10929 | 22.94 | 22.35 | 5.29 | 1997.4 | 1551.0 | 8.44 | 0.2 | NO | NONE |
+| 2026-12-28 | 533573 | APLLTD | ALEMBIC PHARMACEUTICALS LTD. | Drug Manufacturers - Specialty & Generic | 1176.9 | 0.13 | 1198.6 | 1.81 | NEAR | 23115.82 | 2.07 | 17579 | 16.05 | 14.39 | 2.64 | 1198.6 | 1026.15 | 4.57 | 0.26 | NO | NONE |
+| 2026-12-28 | 539837 | RPEL | RAGHAV PRODUCTIVITY ENHANCERS | Chemicals | 1984.6 | -0.86 | 2153.25 | 7.83 | NEAR | 9122.4 | 2.09 | 10632 | 4.32 | 19.12 | 13.12 | 2153.25 | 1741.55 | 3.48 | 0.62 | YES | NONE |
+| 2026-12-28 | 523301 | TCPLPACK | TCPL PACKAGING LTD. | Packaging & Containers | 4792.75 | -0.89 | 4835.9 | 0.89 | NEAR | 4365.28 | 1.37 | 2839 | 9.77 | 15.13 | 15.13 | 4835.9 | 4104.05 | 41.88 | 0.39 | YES | NONE |
+| 2026-12-28 | 532808 | PGIL | PEARL GLOBAL INDUSTRIES LIMITE | Apparel Manufacturing | 1703.7 | -1.43 | 1763.1 | 3.37 | NEAR | 15758.59 | 1.19 | 7011 | 18.38 | 12.35 | 4.35 | 1763.1 | 1545.4 | 2.53 | 0.42 | NO | NONE |
+| 2026-12-28 | 517544 | CENTUM | CENTUM ELECTRONICS LTD. | Electronic Components | 5182.6 | -3.02 | 5454.85 | 4.99 | NEAR | 7641.43 | 2.44 | 4663 | 29.89 | 21.09 | 4.99 | 5454.85 | 4304.2 | 4.91 | 0.31 | NO | NONE |
